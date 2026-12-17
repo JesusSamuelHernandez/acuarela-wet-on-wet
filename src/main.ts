@@ -18,8 +18,8 @@ const DESK_MARGIN = 40;
 /** Flujo con el que arranca la app (las pruebas usan 0, la física calibrada). */
 const APP_FLOW = 0.6;
 // Configuración con la que abre la app: hoja ya mojada, secado lo más lento posible (Mojar la hoja
-// una vez: ~45 s a 60 fps), papel con el relieve más suave y el grano más grande.
-const APP_DRY_RATE = 0.05;
+// una vez: ~3 min 45 s a 60 fps; con el agua al tope, ~12 min), relieve más suave y grano más grande.
+const APP_DRY_RATE = 0.01;
 const APP_ROUGHNESS = 0.3;
 const APP_GRAIN = 2.5;
 /** La imagen descargada mide este múltiplo de la rejilla de simulación (512 de alto → 1024). */
@@ -282,8 +282,8 @@ function main(): void {
     0, 1, sim.params.flow, (v) => (sim.params.flow = v));
   section('Secado');
   sim.params.dryRate = APP_DRY_RATE;
-  slider('Velocidad', 'Velocidad de secado: izquierda = lo más lento (hoja mojada una vez: ~45 s), derecha = rápido (~2 s)',
-    0.05, 1.2, sim.params.dryRate, (v) => (sim.params.dryRate = v), true);
+  slider('Velocidad', 'Velocidad de secado: izquierda = lo más lento (hoja mojada una vez: ~4 min), derecha = rápido (~2 s)',
+    0.01, 1.2, sim.params.dryRate, (v) => (sim.params.dryRate = v), true);
   const dryBtn = document.createElement('button');
   dryBtn.textContent = 'S · Secar ya';
     dryBtn.addEventListener('click', () => sim.dryNow());
