@@ -1,8 +1,8 @@
-import { FULL_STRENGTH_MASS, INK, PIGMENTS, spectralOf, type PigmentDef } from '../color/pigments';
-import { BakedLayer } from './baked';
+import { INK, PIGMENTS, type PigmentDef } from '../color/pigments';
 import type { FullscreenQuad } from '../gl/framebuffer';
 import type { Paper } from '../paper/paper';
 import { PigmentField } from './pigments';
+import { SpectralPigmentField } from './spectralPigments';
 import { FilmWater } from './filmWater';
 import { ShallowWater, type ShallowWaterOptions } from './shallowWater';
 import type { WaterSim } from './water';
@@ -16,16 +16,17 @@ export const INK_PARAMS = { kStain: 4e-4, kSpread: 0.1, gumLife: 80, spreadGrain
 /** Agua + pigmento acoplados. Es lo que usan las herramientas y el bucle principal. */
 export class Watercolor {
   readonly water: WaterSim;
-  readonly pigments: PigmentField;
+  /** Pigmento como mezcla espectral por celda: cualquier color, en cualquier momento. */
+  readonly pigments: SpectralPigmentField;
   /** Tinta china de la pluma fuente (campo propio, un solo pigmento en el canal r). */
   readonly ink: PigmentField;
   /** La tinta solo se simula si se ha usado desde el último `clear` (ahorra dos pasadas por sub-paso). */
   private inkUsed = false;
-  /** Pigmento ya seco de colores cuyo canal se reutilizó (ver useColor). */
-  readonly baked: BakedLayer;
-  /** Último uso de cada canal (para reutilizar primero el que lleva más tiempo sin usarse). */
-  private readonly lastUse = [0, 0, 0];
-  private useClock = 0;
+  /**
+   * Colores usados, por índice (el que reciben paint, drop y fillStep). Crece sin límite: el índice
+   * solo identifica el color; en la hoja cada celda guarda su mezcla espectral.
+   */
+  readonly colors: PigmentDef[];
 
   constructor(
     gl: WebGL2RenderingContext,
@@ -47,23 +48,18 @@ export class Watercolor {
       ? new ShallowWater(gl, quad, paper, options)
       : new FilmWater(gl, quad, paper, options);
     const pf = options.pigmentFormat ?? options.format ?? 'half';
-    // Copia: los canales cambian de pigmento (useColor) y la lista original no debe cambiar.
-    this.pigments = new PigmentField(gl, quad, paper, this.water, [...(options.pigments ?? PIGMENTS)], pf);
+    this.colors = [...(options.pigments ?? PIGMENTS)];
+    this.pigments = new SpectralPigmentField(gl, quad, paper, this.water, pf);
     // En la película el agua queda fina más tiempo (no se nivela) y la deriva a los valles actúa más:
     // la granulación calibrada con aguas someras salía exagerada (manchas celulares en los lavados).
     if (this.water.film) Object.assign(this.pigments.params, FILM_PIGMENT_PARAMS);
-    this.baked = new BakedLayer(gl, quad, paper.width, paper.height, this.pigments.format, this.pigments.filter);
     this.ink = new PigmentField(gl, quad, paper, this.water, [INK], pf);
     // Tinta china: se agarra a las fibras enseguida (laca + negro de humo muy fino) y su apertura es
     // breve, así en lo mojado se abre en plumas cortas y oscuras en vez de diluirse por todo el charco.
     Object.assign(this.ink.params, INK_PARAMS);
-    // El pigmento disuelto hace el agua más densa: todo pigmento pesa algo, los densos más.
-    const defs = this.pigments.defs;
-    const wt = (i: number): number => (defs[i] ? 0.3 + defs[i].density : 0);
-    this.water.density = {
-      texture: () => this.pigments.G.read,
-      get weights(): [number, number, number] { return [wt(0), wt(1), wt(2)]; },
-    };
+    // El pigmento disuelto hace el agua más densa: todo pigmento pesa algo (0.3·m), los densos más (ρ·m).
+    // Q2 = (m, S, ρm, σm): pesos sobre rgb.
+    this.water.density = { texture: () => this.pigments.G.read.targets[2], weights: [0.3, 0, 1] };
   }
 
   get width(): number {
@@ -74,41 +70,20 @@ export class Watercolor {
     return this.water.height;
   }
 
-  /**
-   * Canal en el que pintar con `def` (cualquier pigmento o color). Hay 3 canales de pigmento
-   * con física propia; si `def` no está en ninguno se le da uno:
-   *   1. uno vacío; 2. uno ya seco (sin pigmento en suspensión): lo fijado se hornea en la capa
-   *   seca espectral, que conserva su color, y el canal queda libre.
-   * Devuelve -1 si los 3 tienen pintura húmeda de otros colores (hay que esperar o secar).
-   * Lee las masas a CPU: llamar solo al elegir color, no por frame.
-   */
+  /** Índice con el que pintar con `def` (lo añade a `colors` si es nuevo). Nunca falla. */
   useColor(def: PigmentDef): number {
-    const defs = this.pigments.defs;
-    const mark = (i: number): number => {
-      this.lastUse[i] = ++this.useClock;
-      return i;
-    };
-    const same = defs.findIndex((d) => d.id === def.id);
-    if (same >= 0) return mark(same);
-    const { g, d } = this.pigments.totals();
-    // Masa total despreciable: menos de 1/8 de una celda a fuerza completa.
-    const eps = FULL_STRENGTH_MASS / 8;
-    const order = [0, 1, 2].sort((a, b) => this.lastUse[a] - this.lastUse[b]);
-    let slot = order.find((i) => g[i] < eps && d[i] < eps);
-    if (slot === undefined) slot = order.find((i) => g[i] < eps);
-    if (slot === undefined) return -1;
-    if (d[slot] >= eps) {
-      const sp = spectralOf(defs[slot]);
-      this.baked.bake(this.pigments.D.read, slot, sp.K, sp.S[0], 1 / FULL_STRENGTH_MASS);
-    }
-    this.pigments.zeroChannel(slot);
-    defs[slot] = def;
-    return mark(slot);
+    const i = this.colors.findIndex((d) => d.id === def.id);
+    if (i >= 0) return i;
+    this.colors.push(def);
+    return this.colors.length - 1;
   }
 
-  /** Marca el canal como usado ahora (al pintar con él). */
-  touch(index: number): void {
-    if (index >= 0) this.lastUse[index] = ++this.useClock;
+  /** Masa de pigmento y tinta por celda (para las paredes del relleno). `inkWeight` pondera la tinta. */
+  massPerCell(inkWeight: number): Float32Array {
+    const m = this.pigments.massPerCell();
+    const k = this.ink.readBack();
+    for (let i = 0; i < m.length; i++) m[i] += inkWeight * (k.g[i * 4] + k.d[i * 4]);
+    return m;
   }
 
   /**
@@ -129,7 +104,7 @@ export class Watercolor {
     ax: number, ay: number, bx: number, by: number, r: number, water: number,
     pigment = -1, load = 0, drag: [number, number] = [0, 0],
   ): void {
-    if (pigment >= 0 && load > 0) this.pigments.inject(ax, ay, bx, by, r, pigment, load);
+    if (pigment >= 0 && load > 0) this.pigments.inject(ax, ay, bx, by, r, this.colors[pigment], load);
     if (water > 0 || drag[0] !== 0 || drag[1] !== 0) this.water.inject(ax, ay, bx, by, r, water, drag);
   }
 
@@ -139,7 +114,7 @@ export class Watercolor {
    */
   drop(x: number, y: number, r: number, water: number, pigment = -1, load = 0, rand: () => number = Math.random): void {
     const umax = this.water.params.umax;
-    if (pigment >= 0 && load > 0) this.pigments.inject(x, y, x, y, r, pigment, load);
+    if (pigment >= 0 && load > 0) this.pigments.inject(x, y, x, y, r, this.colors[pigment], load);
     this.water.inject(x, y, x, y, r, water, [0, 0], 0.6 * umax);
     // Salpicadura: gotitas a 1.3-2.6 radios, más pequeñas cuanto más lejos.
     const n = 3 + Math.floor(rand() * 6);
@@ -148,7 +123,7 @@ export class Watercolor {
       const dist = r * (1.3 + 1.3 * rand());
       const rr = Math.max(r * (0.06 + 0.14 * rand()) * (2.6 * r / (dist + r)), 0.7);
       const sx = x + Math.cos(a) * dist, sy = y + Math.sin(a) * dist;
-      if (pigment >= 0 && load > 0) this.pigments.inject(sx, sy, sx, sy, rr, pigment, load * 0.6);
+      if (pigment >= 0 && load > 0) this.pigments.inject(sx, sy, sx, sy, rr, this.colors[pigment], load * 0.6);
       this.water.inject(sx, sy, sx, sy, rr, water * 0.7);
     }
   }
@@ -167,7 +142,7 @@ export class Watercolor {
    * agua y pigmento entran donde el frente pasa de `from` a `to`.
    */
   fillStep(field: WebGLTexture, from: number, to: number, width: number, water: number, pigment = -1, load = 0): void {
-    if (pigment >= 0 && load > 0) this.pigments.injectField(field, from, to, width, pigment, load);
+    if (pigment >= 0 && load > 0) this.pigments.injectField(field, from, to, width, this.colors[pigment], load);
     if (water > 0) this.water.injectField(field, from, to, width, water);
   }
 
@@ -197,7 +172,6 @@ export class Watercolor {
     this.water.clear();
     this.pigments.clear();
     this.ink.clear();
-    this.baked.clear();
     this.inkUsed = false;
   }
 }

@@ -82,9 +82,8 @@ function main(): void {
   // pasadas de un trazo); sin pigmento elegido, rellena con agua limpia.
   brush.onTap = (x, y) => fill.start(x, y, brush.settings.water, brush.settings.pigment, brush.settings.load * 4);
   const layers = () => ({
-    g: wc.pigments.G.read, d: wc.pigments.D.read, defs: wc.pigments.defs,
+    g: wc.pigments.G.read, d: wc.pigments.D.read,
     ink: { g: wc.ink.G.read, d: wc.ink.D.read, def: INK },
-    baked: { lo: wc.baked.lo.read, hi: wc.baked.hi.read, s: wc.baked.s.read },
   });
   const clearSheet = (): void => {
     fill.cancel();
@@ -178,10 +177,12 @@ function main(): void {
   const slotRow = document.createElement('div');
   slotRow.className = 'slots';
   bar.appendChild(slotRow);
+  // Recientes: los 3 últimos colores usados (teclas 5-7). Ya no hay límite de colores húmedos.
+  const recent: number[] = [];
   const slotButtons = [0, 1, 2].map((i) => {
     const b = document.createElement('button');
     b.className = 'swatch';
-    b.addEventListener('click', () => selectPigment(i));
+    b.addEventListener('click', () => { if (recent[i] !== undefined) selectPigment(recent[i]); });
     slotRow.appendChild(b);
     return b;
   });
@@ -237,36 +238,40 @@ function main(): void {
   bar.appendChild(colorMsg);
   updateCursor = (): void => {
     const sel = brush.settings.pigment;
-    canvas.style.cursor = toolCursor(brush.settings.tool, sel >= 0 ? hexOf(wc.pigments.defs[sel]) : null);
+    canvas.style.cursor = toolCursor(brush.settings.tool, sel >= 0 ? hexOf(wc.colors[sel]) : null);
   };
 
   const refreshColor = (): void => {
     const sel = brush.settings.pigment;
     waterBtn.classList.toggle('on', sel < 0);
-    wc.pigments.defs.forEach((def, i) => {
-      const b = slotButtons[i];
+    slotButtons.forEach((b, i) => {
+      const idx = recent[i];
+      b.style.display = idx === undefined ? 'none' : '';
+      if (idx === undefined) return;
+      const def = wc.colors[idx];
       b.textContent = `${i + 5} · ${def.name}`;
       b.style.setProperty('--c', hexOf(def));
-      b.classList.toggle('on', i === sel);
+      b.classList.toggle('on', idx === sel);
     });
-    const selId = sel >= 0 ? wc.pigments.defs[sel].id : '';
+    const selId = sel >= 0 ? wc.colors[sel].id : '';
     for (const [id, b] of paletteButtons) b.classList.toggle('on', id === selId);
     custom.classList.toggle('on', selId.startsWith('custom-'));
     updateCursor();
   };
   const selectPigment = (index: number): void => {
     brush.settings.pigment = index;
-    if (index >= 0) wc.touch(index);
+    if (index >= 0) {
+      const at = recent.indexOf(index);
+      if (at < 0) {
+        recent.unshift(index);
+        recent.length = Math.min(recent.length, 3);
+      }
+    }
     colorMsg.textContent = '';
     refreshColor();
   };
   const chooseColor = (def: PigmentDef): void => {
-    const slot = wc.useColor(def);
-    if (slot < 0) {
-      colorMsg.textContent = 'Los 3 godetes tienen pintura húmeda de otros colores: espera a que seque uno o pulsa S para secar.';
-      return;
-    }
-    selectPigment(slot);
+    selectPigment(wc.useColor(def));
   };
   showPalette(PALETTE_SETS[0].id);
 
@@ -379,7 +384,8 @@ function main(): void {
     if (e.key === '1' || e.key === '2' || e.key === '3') {
       selectPaper((Object.keys(PAPER_PRESETS) as PaperKind[])[Number(e.key) - 1]);
     }
-    if (/^[4-7]$/.test(e.key)) selectPigment(Number(e.key) - 5); // 4 = agua, 5-7 = godetes
+    if (e.key === '4') selectPigment(-1); // 4 = agua
+    if (/^[5-7]$/.test(e.key) && recent[Number(e.key) - 5] !== undefined) selectPigment(recent[Number(e.key) - 5]); // 5-7 = recientes
     if (k === 'c') clearSheet();
     if (k === 'b') selectTool('brush');
     if (k === 'f') selectTool('pen');

@@ -76,6 +76,84 @@ export class RenderTarget {
   }
 }
 
+/** Destino de dibujo: un target o un grupo de targets (MRT). */
+export interface DrawTarget {
+  bindFramebuffer(): void;
+}
+
+/**
+ * Grupo de `n` texturas del mismo tamaño y formato escritas a la vez (MRT): el shader declara
+ * `layout(location = i) out vec4` para cada una. Cada textura sigue teniendo su propio framebuffer
+ * (para leerla a CPU o usarla sola).
+ */
+export class TargetSet implements DrawTarget {
+  readonly targets: RenderTarget[];
+  private readonly fbo: WebGLFramebuffer;
+
+  constructor(
+    private readonly gl: WebGL2RenderingContext,
+    readonly width: number,
+    readonly height: number,
+    fmt: TextureFormat,
+    filter: number,
+    n: number,
+  ) {
+    this.targets = Array.from({ length: n }, () => new RenderTarget(gl, width, height, fmt, filter));
+    const fbo = gl.createFramebuffer();
+    if (!fbo) throw new Error('No se pudo crear el framebuffer');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    const buffers = this.targets.map((t, i) => {
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t.texture, 0);
+      return gl.COLOR_ATTACHMENT0 + i;
+    });
+    gl.drawBuffers(buffers);
+    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`Framebuffer MRT incompleto (0x${status.toString(16)})`);
+    this.fbo = fbo;
+  }
+
+  bindFramebuffer(): void {
+    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.fbo);
+    this.gl.viewport(0, 0, this.width, this.height);
+  }
+
+  /** Enlaza la textura i a la unidad `unit + i` y devuelve las unidades. */
+  bindTextures(unit: number): number[] {
+    return this.targets.map((t, i) => t.bindTexture(unit + i));
+  }
+
+  clear(): void {
+    this.bindFramebuffer();
+    this.gl.clearColor(0, 0, 0, 0);
+    this.gl.clear(this.gl.COLOR_BUFFER_BIT);
+    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+  }
+}
+
+/** Par de grupos MRT que se alternan. */
+export class PingPongSet {
+  private a: TargetSet;
+  private b: TargetSet;
+
+  constructor(gl: WebGL2RenderingContext, width: number, height: number, fmt: TextureFormat, filter: number, n: number) {
+    this.a = new TargetSet(gl, width, height, fmt, filter, n);
+    this.b = new TargetSet(gl, width, height, fmt, filter, n);
+  }
+
+  get read(): TargetSet {
+    return this.a;
+  }
+
+  get write(): TargetSet {
+    return this.b;
+  }
+
+  swap(): void {
+    [this.a, this.b] = [this.b, this.a];
+  }
+}
+
 /** Par de targets que se alternan: se lee de `read` y se escribe en `write`. */
 export class PingPong {
   private a: RenderTarget;
@@ -126,7 +204,7 @@ export class FullscreenQuad {
   }
 
   /** Ejecuta `program` leyendo de `src` (unidad 0, uniform uSrc) y escribiendo en `dst` (o pantalla si null). */
-  pass(program: Program, dst: RenderTarget | null, src?: RenderTarget): void {
+  pass(program: Program, dst: DrawTarget | null, src?: RenderTarget): void {
     program.use();
     if (src) program.set1i('uSrc', src.bindTexture(0));
     if (dst) {

@@ -146,3 +146,12 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 - Gotero (G, `ToolKind 'drop'`): `Watercolor.drop` inyecta una gota (radio 1.3× el pincel, agua 0.15, carga ×6) con empuje radial (`uRadial` en INJECT_FRAG, 0.6·umax) y 3-8 gotitas de salpicadura. Escena `?demo=drops`.
 - Cursores SVG por herramienta (`src/ui/cursors.ts`): pincel con gota (agua) o punto del color cargado, plumín, gotero con el color y bote; se actualizan al cambiar de herramienta o de color.
 - Siguiente: el camino 2 (color espectral por punto, colores ilimitados) en la rama `color-espectral`.
+
+## Camino 2: color espectral por texel (rama `color-espectral`, 2026-12-17)
+- Sin límite de colores húmedos: cada texel guarda cantidades ponderadas por masa (mezcla aditiva).
+  G (MRT 4 texturas): Q0 = K bandas 0-3 ·m/FULL, Q1 = K 4-7, Q2 = (m, S·m/FULL, ρ·m, σ·m), Q3 = goma. D: Q0-Q2.
+- Comportamiento por promedio de masa (ρ̄ = ρm/m, σ̄ = σm/m); difusión única `diff` 0.022. La tinta sigue con su `PigmentField`.
+- `Watercolor.colors` es un registro sin tope; `useColor` nunca falla. UI: «recientes» (3 últimos, teclas 5-7) en vez de godetes.
+- Código: `src/sim/spectralShaders.ts`, `src/sim/spectralPigments.ts`, `TargetSet`/`PingPongSet` en `gl/framebuffer.ts`.
+- `?test=colors` (reescrito): 8 colores húmedos, masa conservada (1.5e-9), densidad por mancha exacta, mezcla 0.525 (entre 0.2 y 0.85).
+- Vista previa: https://jesussamuelhernandez.github.io/acuarela-wet-on-wet/color-espectral/ — si gusta, fusionar en main.

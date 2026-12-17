@@ -52,13 +52,7 @@ export class FillTool {
     const W = this.wc.width, H = this.wc.height;
     const cx = Math.min(Math.max(Math.floor(x), 0), W - 1);
     const cy = Math.min(Math.max(Math.floor(y), 0), H - 1);
-    const p = this.wc.pigments.readBack();
-    const k = this.wc.ink.readBack();
-    const mass = new Float32Array(W * H);
-    for (let i = 0; i < W * H; i++) {
-      const j = i * 4;
-      mass[i] = p.g[j] + p.g[j + 1] + p.g[j + 2] + p.d[j] + p.d[j + 1] + p.d[j + 2] + INK_WEIGHT * (k.g[j] + k.d[j]);
-    }
+    const mass = this.wc.massPerCell(INK_WEIGHT);
     const wall = mass[cy * W + cx] + WALL_MARGIN * FULL_STRENGTH_MASS;
     const dist = shortestPaths(mass, wall, W, H, cy * W + cx);
     let maxDist = 0;
