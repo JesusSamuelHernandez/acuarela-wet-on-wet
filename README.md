@@ -16,7 +16,7 @@ Simulador de acuarela en el navegador (WebGL2 + TypeScript + Vite). El agua, el 
 
 ## Interfaz
 
-Una barra de iconos de vidrio a la izquierda: herramientas (pincel, pluma, gotero, relleno), color, papel, agua, secado, mojar la hoja, hoja nueva, descargar y ayuda. Los iconos con opciones despliegan una tarjeta junto a ellos (se cierra con otro clic, Escape o tocando la hoja). Arriba a la derecha, un indicador muestra cuánta hoja está mojada.
+Una barra de iconos de vidrio a la izquierda: herramientas (pincel, pluma, gotero, relleno), secado, mojar la hoja, hoja nueva, descargar y ayuda. Los iconos con opciones despliegan una tarjeta junto a ellos (se cierra con otro clic, Escape o tocando la hoja). Los colores flotan en una bandeja siempre visible (a la derecha; abajo en el celular): agua limpia, la paleta elegida y cualquier color. Arriba a la izquierda se ve la herramienta activa y con qué pinta; arriba a la derecha, cuánta hoja está mojada y cuánta agua tiene (100% = una pasada de «Mojar la hoja», 200% = dos…). El papel y el flujo del agua quedan fijos (las teclas 1-3 aún cambian el papel).
 
 ## Física
 

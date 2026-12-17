@@ -13,6 +13,9 @@ export const FILM_PIGMENT_PARAMS = { kGran: 0.06, granFine: 0.3 };
 /** Parámetros propios del campo de tinta (el resto, como los de los pigmentos). */
 export const INK_PARAMS = { kStain: 4e-4, kSpread: 0.1, gumLife: 80, spreadGrain: 1 };
 
+/** Lámina de agua que deja «Mojar la hoja» en cada pasada. */
+export const WET_ALL_DEPTH = 0.02;
+
 /** Agua + pigmento acoplados. Es lo que usan las herramientas y el bucle principal. */
 export class Watercolor {
   readonly water: WaterSim;
@@ -151,7 +154,7 @@ export class Watercolor {
    * Moja toda la hoja con agua limpia (como pasar una brocha ancha): añade `depth` de agua
    * uniforme, sin pasar de wcap. Una cápsula de radio enorme da un perfil prácticamente plano.
    */
-  wetAll(depth = 0.02): void {
+  wetAll(depth = WET_ALL_DEPTH): void {
     const W = this.width, H = this.height;
     this.water.dryNow(0); // mojar de nuevo cancela un «secar ya» en curso
     this.water.inject(W / 2, H / 2, W / 2, H / 2, 200 * Math.max(W, H), depth);

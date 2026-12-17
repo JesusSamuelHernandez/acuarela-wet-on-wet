@@ -163,3 +163,10 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
   - Render del agua: sin la normal del papel en el brillo (daba aspecto de aceite); en gotas (> wcap, vecindad de 8 muestras a 5 texels) lente que aumenta el papel, brillo puntual (pow 600), franja de borde oscura, cáustica leve y sombra sobre el papel del lado opuesto a la luz.
 - Agua y expansión (2026-12-17): la cúpula congelada/no advectada solo por encima de wcap (gotas); antes se activaba con fPin y 4 «Mojar» congelaban la hoja. Difusión de pigmento y goma ×(1 + diffDepth·k), k = clamp((dmin−0.02)/0.1), diffDepth 1.5, tope 0.05/0.04 por cara. `?test=spread` (radio rms tras 2400 sub-pasos): ×1 10.8, ×3 17.6, ×6 21.4 (antes 10.8 / 14.7 / 15.3).
 - Interfaz de iconos de vidrio (2026-12-17): `src/ui/icons.ts` (glassIcon: forma con degradado + vidrio teñido con el fondo difuminado + símbolo blanco + resplandor), `src/ui/dock.ts` (barra y tarjetas; una abierta a la vez), `src/ui/wetBadge.ts` + `src/sim/wetness.ts` (resumen 16×16 en GPU leído cada 20 frames). `?pop=<etiqueta>` abre una tarjeta al arrancar (capturas). Tamaño de icono `--btn` = clamp por altura de ventana.
+
+## Interfaz v2 (2026-12-17, rama color-espectral)
+- Color sale del dock: bandeja flotante `.tray` dentro de #desk (vertical a la derecha; horizontal abajo en ≤700px). `fitSheet` reserva su hueco.
+- Sin iconos de Papel ni Agua/Flujo (flujo fijo APP_FLOW; teclas 1-3 siguen cambiando papel).
+- `ToolBadge` (src/ui/toolBadge.ts): herramienta activa + color/agua/tinta + «tocar», arriba a la izquierda.
+- WetnessMeter mide `amount` (canal alfa) = agua media en unidades de WET_ALL_DEPTH (0.02), tope 8 por muestra; WetBadge muestra 100%/200%/… con pulso al subir. Verificado: ?mojar=2 → 200% estable tras 600 sub-pasos.
+- `?mojar=N`: N pasadas de Mojar al arrancar.
