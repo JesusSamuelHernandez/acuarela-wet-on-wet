@@ -833,3 +833,32 @@ export function runColorTests(api: TestApi): Record<string, unknown> {
     customSwatch: srgbToHex(swatchSrgb(custom)),
   };
 }
+
+/**
+ * Secado de "Mojar la hoja" (?test=wetall): sub-pasos hasta que se apaga el brillo (w < 0.01), se fija
+ * el pigmento (w < wmin) y no queda agua (w = 0), tras pulsar Mojar 1, 2, 3, 5 y 13 veces, con
+ * dryRate = 1. El tiempo escala con 1/dryRate (las dos pérdidas del secado son ∝ dryRate).
+ */
+export function runWetAllTest(api: TestApi): Record<string, unknown> {
+  const { sim, wc } = api;
+  const out: Record<string, unknown> = { model: sim.film ? 'pelicula' : 'someras' };
+  for (const n of [1, 2, 3, 5, 13]) {
+    wc.clear();
+    sim.params.dryRate = 1;
+    for (let i = 0; i < n; i++) wc.wetAll();
+    let steps = 0, shine = -1, fixed = -1, gone = -1, w0 = 0;
+    while (steps < 20000 && gone < 0) {
+      const st = sim.readBack();
+      let mx = 0;
+      for (let i = 0; i < st.length; i += 4) mx = Math.max(mx, st[i]);
+      if (steps === 0) w0 = mx;
+      if (shine < 0 && mx < 0.01) shine = steps;
+      if (fixed < 0 && mx < sim.params.wmin) fixed = steps;
+      if (mx <= 0) gone = steps;
+      wc.step(20);
+      steps += 20;
+    }
+    out[`x${n}`] = { w0: +w0.toFixed(4), brillo: shine, pigmentoFijo: fixed, seco: gone };
+  }
+  return out;
+}

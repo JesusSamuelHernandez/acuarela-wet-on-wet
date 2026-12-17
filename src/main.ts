@@ -17,6 +17,11 @@ const SHEET_ASPECT = 3 / 4;
 const DESK_MARGIN = 40;
 /** Flujo con el que arranca la app (las pruebas usan 0, la física calibrada). */
 const APP_FLOW = 0.6;
+// Configuración con la que abre la app: hoja ya mojada, secado lo más lento posible (Mojar la hoja
+// una vez: ~45 s a 60 fps), papel con el relieve más suave y el grano más grande.
+const APP_DRY_RATE = 0.05;
+const APP_ROUGHNESS = 0.3;
+const APP_GRAIN = 2.5;
 /** La imagen descargada mide este múltiplo de la rejilla de simulación (512 de alto → 1024). */
 const EXPORT_SCALE = 2;
 
@@ -86,8 +91,8 @@ function main(): void {
 
   // ?paper=rough&rough=1.5&grain=2: tipo de papel, rugosidad y tamaño de grano iniciales.
   const initial = params.get('paper');
-  if (params.has('rough')) paper.roughness = Number(params.get('rough')) || 1;
-  if (params.has('grain')) paper.grain = Number(params.get('grain')) || 1;
+  paper.roughness = params.has('rough') ? Number(params.get('rough')) || 1 : APP_ROUGHNESS;
+  paper.grain = params.has('grain') ? Number(params.get('grain')) || 1 : APP_GRAIN;
   paper.generate(initial && initial in PAPER_PRESETS ? (initial as PaperKind) : paper.kind);
 
   let debug = params.has('debug');
@@ -276,7 +281,8 @@ function main(): void {
   slider('Flujo', 'Cuánto se mueve el agua: izquierda = tranquila, derecha = remolinos y arrastre del pincel',
     0, 1, sim.params.flow, (v) => (sim.params.flow = v));
   section('Secado');
-  slider('Velocidad', 'Velocidad de secado: izquierda = ventana de mojado larga (~3 min), derecha = rápido (~8 s)',
+  sim.params.dryRate = APP_DRY_RATE;
+  slider('Velocidad', 'Velocidad de secado: izquierda = lo más lento (hoja mojada una vez: ~45 s), derecha = rápido (~2 s)',
     0.05, 1.2, sim.params.dryRate, (v) => (sim.params.dryRate = v), true);
   const dryBtn = document.createElement('button');
   dryBtn.textContent = 'S · Secar ya';
@@ -380,7 +386,7 @@ function main(): void {
       const pre = document.createElement('pre');
       pre.id = 'result';
       try {
-        const { runTests, runDiag, runPigmentTests, runEdgeTests, runColorTests } = await import('./dev/tests');
+        const { runTests, runDiag, runPigmentTests, runEdgeTests, runColorTests, runWetAllTest } = await import('./dev/tests');
         const mode = params.get('test');
         const result =
           mode === 'diag'
@@ -391,6 +397,8 @@ function main(): void {
                 ? runEdgeTests(api)
                 : mode === 'colors'
                   ? runColorTests(api)
+                  : mode === 'wetall'
+                    ? runWetAllTest(api)
                   : runTests(api);
         pre.textContent = JSON.stringify(result);
       } catch (e) {
@@ -409,6 +417,8 @@ function main(): void {
     if (scene) scene(wc);
     else console.warn(`[demo] escena desconocida: ${name} (hay: ${Object.keys(SCENES).join(', ')})`);
     selectPigment(brush.settings.pigment); // la escena puede haber cambiado los godetes
+  } else {
+    wc.wetAll(); // la app abre con la hoja mojada, lista para pintar mojado sobre mojado
   }
 
   // ?warm=N avanza N sub-pasos antes de empezar (para ver el resultado seco en capturas).

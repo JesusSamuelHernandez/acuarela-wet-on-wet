@@ -136,3 +136,7 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
   - **Pigmento (uFilm = 1):** caras con movilidad suave mob(w) = smoothstep(wmin, fWmob, w); línea de marea `fTide·Δw` hacia lo más seco; borde de asentamiento por la máscara. Granulación a la mitad (`FILM_PIGMENT_PARAMS`).
 - Capturas: sin franjas ni puntos en el relleno con bordes rectos; trazos con borde nítido y algo de marea. Con fTide 4 casi todo el pigmento iba al borde; 1.2 queda equilibrado.
 - Pendiente: recalibrar las métricas de `?test=pigment` (anillo, bloom, tocar) para el modelo de película; son de aguas someras.
+
+## Configuración de arranque (2026-12-17)
+- La app abre con la hoja mojada (`wetAll` si no hay `?demo`), dryRate 0.05 (el mínimo), rugosidad 0.3 (mínimo) y grano 2.5 (máximo). `?rough=`, `?grain=` y `?o=dryRate:` lo cambian.
+- Medido con `?test=wetall` en el modelo de película, a dryRate 1, en sub-pasos hasta perder el brillo / fijarse el pigmento / no quedar agua: ×1 = 240/380/540; ×2 = 520/680/840; ×3 = 720/880/1040; ×5 = 980/1140/1300; ×13 (tope wcap) = 1500/1640/1800. El tiempo escala con 1/dryRate; a 0.05 y 240 sub-pasos/s, ×1 seca en ~45 s.
