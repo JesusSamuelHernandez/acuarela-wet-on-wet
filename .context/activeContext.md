@@ -155,3 +155,9 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 - Código: `src/sim/spectralShaders.ts`, `src/sim/spectralPigments.ts`, `TargetSet`/`PingPongSet` en `gl/framebuffer.ts`.
 - `?test=colors` (reescrito): 8 colores húmedos, masa conservada (1.5e-9), densidad por mancha exacta, mezcla 0.525 (entre 0.2 y 0.85).
 - Vista previa: https://jesussamuelhernandez.github.io/acuarela-wet-on-wet/color-espectral/ — si gusta, fusionar en main.
+- Ajustes tras la primera revisión (2026-12-17):
+  - UI de color: solo «4 · Agua» y «5 · color actual» (el último elegido); la paleta sigue visible.
+  - Secado: `dryRate = 0` por defecto (botón «Secado natural: no/sí»; el deslizador guarda la velocidad). «Secar ya» usa DRY_BOOST igual; `wetAll` cancela un secado en curso.
+  - Agua película: línea de contacto anclada (`fPin` 0.08: una cara mojada↔seca solo se abre si el lado mojado supera fPin) y cúpula de gota que no se nivela ni se advecta por encima de fPin..1.8·fPin. La marea de pigmento al borde solo actúa en agua < 0.04-0.08 (al evaporarse).
+  - Gotero: DROP_WATER 0.4 con tope propio (inject acepta `cap`); salpicadura ≤ wcap.
+  - Render del agua: sin la normal del papel en el brillo (daba aspecto de aceite); en gotas (> wcap, vecindad de 8 muestras a 5 texels) lente que aumenta el papel, brillo puntual (pow 600), franja de borde oscura, cáustica leve y sombra sobre el papel del lado opuesto a la luz.

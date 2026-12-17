@@ -92,6 +92,8 @@ export interface WaterParams {
   fWmob: number;
   /** Línea de marea: flujo de pigmento hacia el lado más seco por unidad de diferencia de agua. */
   fTide: number;
+  /** Película: espesor con el que el agua rompe el ángulo de contacto y avanza sobre papel seco. */
+  fPin: number;
   /** Amortiguación de la velocidad por sub-paso (flujo 0; con flujo 1 baja a 1/5). */
   fDamp: number;
   /** Confinamiento de vórtices por sub-paso (flujo 0; con flujo 1, ×6.5). */
@@ -135,6 +137,7 @@ export const DEFAULT_WATER_PARAMS: WaterParams = {
   fWref: 0.04,
   fWmob: 0.03,
   fTide: 1.2,
+  fPin: 0.08,
   fDamp: 3 / 240,
   fVort: 4 / 240,
   fIters: 20,

@@ -114,7 +114,8 @@ vec4 faceFlux(vec4 a, vec4 b, vec4 ga, vec4 gb, float va, float vb, float ha, fl
     if (uFilm < 0.5) return vec4(fp, fg);
     // Línea de marea: el agua acude a reponer lo que se evapora en la orilla, más fina, y arrastra
     // pigmento hacia el lado más seco; donde la movilidad se apaga, queda varado.
-    float e = clamp(uTide * (a.r - b.r), -0.04, 0.04);
+    // Marea capilar hacia el borde solo en agua fina (al evaporarse); en una gota gruesa no.
+    float e = clamp(uTide * (a.r - b.r), -0.04, 0.04) * (1.0 - smoothstep(0.04, 0.08, max(a.r, b.r)));
     return (vec4(fp, fg) + e * (e > 0.0 ? ga : gb)) * gate;
   }
   // Hacia o desde una celda seca: solo lo que el agua pueda cruzar.

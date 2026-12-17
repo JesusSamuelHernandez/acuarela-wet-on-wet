@@ -177,15 +177,12 @@ function main(): void {
   const slotRow = document.createElement('div');
   slotRow.className = 'slots';
   bar.appendChild(slotRow);
-  // Recientes: los 3 últimos colores usados (teclas 5-7). Ya no hay límite de colores húmedos.
-  const recent: number[] = [];
-  const slotButtons = [0, 1, 2].map((i) => {
-    const b = document.createElement('button');
-    b.className = 'swatch';
-    b.addEventListener('click', () => { if (recent[i] !== undefined) selectPigment(recent[i]); });
-    slotRow.appendChild(b);
-    return b;
-  });
+  // Color actual del pincel (tecla 5): el último elegido en la paleta. Sin límite de colores húmedos.
+  let lastColor = -1;
+  const colorBtn = document.createElement('button');
+  colorBtn.className = 'swatch';
+  colorBtn.addEventListener('click', () => { if (lastColor >= 0) selectPigment(lastColor); });
+  slotRow.appendChild(colorBtn);
 
   // Paletas propuestas: cambian los colores de la cuadrícula (los godetes no cambian).
   const paletteSelect = document.createElement('select');
@@ -244,15 +241,13 @@ function main(): void {
   const refreshColor = (): void => {
     const sel = brush.settings.pigment;
     waterBtn.classList.toggle('on', sel < 0);
-    slotButtons.forEach((b, i) => {
-      const idx = recent[i];
-      b.style.display = idx === undefined ? 'none' : '';
-      if (idx === undefined) return;
-      const def = wc.colors[idx];
-      b.textContent = `${i + 5} · ${def.name}`;
-      b.style.setProperty('--c', hexOf(def));
-      b.classList.toggle('on', idx === sel);
-    });
+    colorBtn.style.display = lastColor < 0 ? 'none' : '';
+    if (lastColor >= 0) {
+      const def = wc.colors[lastColor];
+      colorBtn.textContent = `5 · ${def.name}`;
+      colorBtn.style.setProperty('--c', hexOf(def));
+      colorBtn.classList.toggle('on', lastColor === sel);
+    }
     const selId = sel >= 0 ? wc.colors[sel].id : '';
     for (const [id, b] of paletteButtons) b.classList.toggle('on', id === selId);
     custom.classList.toggle('on', selId.startsWith('custom-'));
@@ -260,13 +255,7 @@ function main(): void {
   };
   const selectPigment = (index: number): void => {
     brush.settings.pigment = index;
-    if (index >= 0) {
-      const at = recent.indexOf(index);
-      if (at < 0) {
-        recent.unshift(index);
-        recent.length = Math.min(recent.length, 3);
-      }
-    }
+    if (index >= 0) lastColor = index;
     colorMsg.textContent = '';
     refreshColor();
   };
@@ -318,9 +307,23 @@ function main(): void {
   slider('Flujo', 'Cuánto se mueve el agua: izquierda = tranquila, derecha = remolinos y arrastre del pincel',
     0, 1, sim.params.flow, (v) => (sim.params.flow = v));
   section('Secado');
-  sim.params.dryRate = APP_DRY_RATE;
-  slider('Velocidad', 'Velocidad de secado: izquierda = lo más lento (hoja mojada una vez: ~4 min), derecha = rápido (~2 s)',
-    0.01, 1.2, sim.params.dryRate, (v) => (sim.params.dryRate = v), true);
+  // La hoja no se seca sola: queda mojada hasta «Secar ya», salvo que se active el secado natural.
+  let dryRate = APP_DRY_RATE;
+  let natural = false;
+  sim.params.dryRate = 0;
+  const naturalBtn = document.createElement('button');
+  const setNatural = (on: boolean): void => {
+    natural = on;
+    sim.params.dryRate = on ? dryRate : 0;
+    naturalBtn.textContent = on ? 'Secado natural: sí' : 'Secado natural: no';
+    naturalBtn.title = on ? 'El agua se evapora sola a la velocidad elegida' : 'Todo queda mojado hasta pulsar «Secar ya»';
+    naturalBtn.classList.toggle('on', on);
+  };
+  naturalBtn.addEventListener('click', () => setNatural(!natural));
+  setNatural(false);
+  bar.appendChild(naturalBtn);
+  slider('Velocidad', 'Velocidad del secado natural: izquierda = lo más lento (hoja mojada una vez: ~4 min), derecha = rápido (~2 s)',
+    0.01, 1.2, dryRate, (v) => { dryRate = v; if (natural) sim.params.dryRate = v; }, true);
   const dryBtn = document.createElement('button');
   dryBtn.textContent = 'S · Secar ya';
     dryBtn.addEventListener('click', () => sim.dryNow());
@@ -385,7 +388,7 @@ function main(): void {
       selectPaper((Object.keys(PAPER_PRESETS) as PaperKind[])[Number(e.key) - 1]);
     }
     if (e.key === '4') selectPigment(-1); // 4 = agua
-    if (/^[5-7]$/.test(e.key) && recent[Number(e.key) - 5] !== undefined) selectPigment(recent[Number(e.key) - 5]); // 5-7 = recientes
+    if (e.key === '5' && lastColor >= 0) selectPigment(lastColor); // 5 = color actual
     if (k === 'c') clearSheet();
     if (k === 'b') selectTool('brush');
     if (k === 'f') selectTool('pen');

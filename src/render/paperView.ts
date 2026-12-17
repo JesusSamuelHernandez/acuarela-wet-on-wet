@@ -57,46 +57,84 @@ vec3 toSrgb(vec3 c) {
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 
-void main() {
-  float h  = texture(uPaper, vUv).r;
-  float hx = texture(uPaper, vUv + vec2(uTexel.x, 0.0)).r - texture(uPaper, vUv - vec2(uTexel.x, 0.0)).r;
-  float hy = texture(uPaper, vUv + vec2(0.0, uTexel.y)).r - texture(uPaper, vUv - vec2(0.0, uTexel.y)).r;
-
+// Papel con sus veladuras visto en uv (sin agua encima).
+vec3 surface(vec2 uv) {
+  float h  = texture(uPaper, uv).r;
+  float hx = texture(uPaper, uv + vec2(uTexel.x, 0.0)).r - texture(uPaper, uv - vec2(uTexel.x, 0.0)).r;
+  float hy = texture(uPaper, uv + vec2(0.0, uTexel.y)).r - texture(uPaper, uv - vec2(0.0, uTexel.y)).r;
   vec3 n = normalize(vec3(-hx * uRelief * 1.6, -hy * uRelief * 1.6, 1.0));
   vec3 l = normalize(uLight);
-  float lambert = dot(n, l);
-  // Superficie plana = 1.0; crestas hacia la luz aclaran, valles oscurecen.
-  // Compresión suave (tanh) para que el relieve nunca llegue a negro/blanco puro.
-  float shade = 1.0 + 0.16 * tanh((lambert - l.z) * 3.0);
+  // Superficie plana = 1.0; crestas hacia la luz aclaran, valles oscurecen (compresión suave).
+  float shade = 1.0 + 0.16 * tanh((dot(n, l) - l.z) * 3.0);
   float valley = mix(1.0 - 0.05 * uRelief, 1.0, h);
-
-  // Veladuras (Kubelka-Munk espectral): la capa fijada sobre el papel y encima la húmeda.
+  // Veladuras (Kubelka-Munk espectral): la capa fijada (mezcla + tinta) y encima la húmeda.
   vec4 Rlo = uPaperR[0], Rhi = uPaperR[1];
-  // Veladuras: la capa fijada (mezcla + tinta) sobre el papel y encima la húmeda.
-  glaze(texture(uD0, vUv), texture(uD1, vUv), texture(uD2, vUv).g, texture(uID, vUv).r * uMassScale, Rlo, Rhi);
-  glaze(texture(uG0, vUv), texture(uG1, vUv), texture(uG2, vUv).g, texture(uIG, vUv).r * uMassScale, Rlo, Rhi);
+  glaze(texture(uD0, uv), texture(uD1, uv), texture(uD2, uv).g, texture(uID, uv).r * uMassScale, Rlo, Rhi);
+  glaze(texture(uG0, uv), texture(uG1, uv), texture(uG2, uv).g, texture(uIG, uv).r * uMassScale, Rlo, Rhi);
   vec3 lin = vec3(dot(uM[0], Rlo) + dot(uM[1], Rhi), dot(uM[2], Rlo) + dot(uM[3], Rhi), dot(uM[4], Rlo) + dot(uM[5], Rhi));
-  // El relieve y la humedad se aplican sobre el color en pantalla (como el papel calibrado de antes).
-  vec3 col = toSrgb(lin) * shade * valley;
+  return toSrgb(lin) * shade * valley;
+}
 
+float WS(vec2 uv) { return texture(uState, uv).r; }
+
+void main() {
   vec4 st = texture(uState, vUv);
+  vec3 col;
   if (uDebug > 0.5) {
+    col = surface(vUv);
     float w = clamp(st.r / uWcap, 0.0, 1.0);
     float s = clamp(st.a * 10.0, 0.0, 1.0);
     col = mix(col, vec3(0.1, 0.35 + 0.5 * s, 0.9 * w + 0.1), clamp(w * 3.0, 0.0, 1.0) * 0.85);
-  } else if (uWet > 0.0) {
-    float wet = smoothstep(0.0, 0.02, st.r);
-    // Gradiente de w: inclina la normal en el borde del charco y da el brillo.
-    float wx = texture(uState, vUv + vec2(uTexel.x, 0.0)).r - texture(uState, vUv - vec2(uTexel.x, 0.0)).r;
-    float wy = texture(uState, vUv + vec2(0.0, uTexel.y)).r - texture(uState, vUv - vec2(0.0, uTexel.y)).r;
-    vec3 nw = normalize(vec3(n.xy - vec2(wx, wy) * 40.0, 1.0));
+  } else if (uWet > 0.0 && st.r > 0.0) {
+    vec3 l = normalize(uLight);
+    // Pendiente de la lámina de agua (por texel), con un poco de suavizado (radio 1.5 texels).
+    vec2 e = uTexel * 1.5;
+    vec2 g = vec2(WS(vUv + vec2(e.x, 0.0)) - WS(vUv - vec2(e.x, 0.0)),
+                  WS(vUv + vec2(0.0, e.y)) - WS(vUv - vec2(0.0, e.y))) / 3.0;
+    float slope = length(g);
+    // «Grueso» = gota o charco con cúpula; la película fina de la hoja mojada no hace lente.
+    // Solo gotas (el pincel no pasa de wcap); se mira 4 texels alrededor para cubrir también su falda.
+    float wNear = st.r;
+    for (int i = 0; i < 8; i++) {
+      float ang = float(i) * 0.785398;
+      wNear = max(wNear, WS(vUv + vec2(cos(ang), sin(ang)) * uTexel * 5.0));
+    }
+    float thick = smoothstep(1.0 * uWcap, 1.3 * uWcap, wNear) * smoothstep(0.0, 0.03, st.r);
+    // Lente: la cúpula aumenta el papel de debajo (se mira hacia el centro de la gota).
+    vec2 ruv = vUv + g * 50.0 * uTexel * thick;
+    col = surface(ruv);
+    // Papel mojado: un poco más oscuro y saturado, casi sin tinte.
+    float wet = smoothstep(0.0, 0.012, st.r);
+    col = mix(col, pow(col, vec3(1.06)) * 0.975, wet * uWet);
+    // Normal del agua: solo la pendiente del agua (sin la del papel, que daba un brillo aceitoso).
+    vec3 nw = normalize(vec3(-g * 55.0, 1.0));
     vec3 hv = normalize(l + vec3(0.0, 0.0, 1.0));
-    float spec = pow(max(dot(nw, hv), 0.0), 40.0) * 0.6;
-    // Papel mojado: más oscuro y con un leve tinte frío; la profundidad lo acentúa un poco.
-    float depth = clamp(st.r / uWcap, 0.0, 1.0);
-    vec3 wetTint = vec3(0.86, 0.9, 0.97);
-    col = mix(col, col * wetTint * (1.0 - 0.10 * depth), wet * uWet);
-    col += vec3(spec) * wet * uWet;
+    float ndh = max(dot(nw, hv), 0.0);
+    // Brillo especular pequeño y nítido en la cúpula; en la película fina, apenas un satinado.
+    float spec = pow(ndh, 600.0) * 1.1 * thick + pow(ndh, 80.0) * 0.05 * (1.0 - thick) * wet;
+    // Borde de la gota: más oscuro donde la superficie se inclina mucho (la luz se refracta fuera).
+    // Borde de la gota: la franja exterior (agua aún fina junto a la cúpula) se ve más oscura, como
+    // la línea de contacto de una gota real; en un charco de pincel, solo un poco donde hay pendiente.
+    float rim = thick * (1.0 - smoothstep(0.3 * uWcap, 0.9 * uWcap, st.r))
+              + 0.2 * smoothstep(0.004, 0.03, slope) * smoothstep(0.01, 0.08, st.r) * (1.0 - thick);
+    col *= 1.0 - 0.28 * rim * uWet;
+    // Cáustica: la gota concentra la luz en su lado opuesto a la luz.
+    float away = max(-dot(normalize(g + 1e-6), normalize(l.xy)), 0.0);
+    col += vec3(0.05) * thick * smoothstep(0.01, 0.03, slope) * away * uWet;
+    col *= 1.0 - 0.04 * thick * uWet;   // el agua gruesa apaga un poco el papel de debajo
+    // Sombra que proyecta la gota sobre el papel, del lado contrario a la luz.
+    float wl = WS(vUv + normalize(l.xy) * uTexel * 8.0);
+    float shadow = smoothstep(1.03 * uWcap, 1.35 * uWcap, wl) * (1.0 - smoothstep(0.02, 0.08, st.r)); // solo sobre el papel junto a la gota, no dentro
+    col *= 1.0 - 0.38 * shadow * uWet;
+    col += vec3(spec) * uWet;
+  } else {
+    col = surface(vUv);
+    if (uWet > 0.0) {
+      // Sombra de una gota vecina sobre papel seco.
+      vec3 l = normalize(uLight);
+      float wl = WS(vUv + normalize(l.xy) * uTexel * 8.0);
+      col *= 1.0 - 0.38 * smoothstep(1.03 * uWcap, 1.35 * uWcap, wl) * uWet;
+    }
   }
   outColor = vec4(col, 1.0);
 }

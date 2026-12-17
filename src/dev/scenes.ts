@@ -115,11 +115,11 @@ export const SCENES: Record<string, Scene> = {
     const rand = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     wetCircle(wc, W * 0.5, H * 0.3, 0.3 * H);
     wc.step(100);
-    wc.drop(W * 0.35, H * 0.3, r, 0.15, ULTRA, 0.06, rand);
+    wc.drop(W * 0.35, H * 0.3, r, 0.4, ULTRA, 0.06, rand);
     wc.step(60);
-    wc.drop(W * 0.62, H * 0.25, r, 0.15, SIENNA, 0.06, rand);
-    wc.drop(W * 0.3, H * 0.75, r, 0.15, PHTHALO, 0.06, rand);
-    wc.drop(W * 0.7, H * 0.72, r, 0.15, -1, 0, rand);
+    wc.drop(W * 0.62, H * 0.25, r, 0.4, SIENNA, 0.06, rand);
+    wc.drop(W * 0.3, H * 0.75, r, 0.4, PHTHALO, 0.06, rand);
+    wc.drop(W * 0.7, H * 0.72, r, 0.4, -1, 0, rand);
   },
 
   /** Tres trazos que se tocan en húmedo. */

@@ -100,7 +100,8 @@ void face(vec4 a, vec4 b, ivec2 pa, ivec2 pb, float va, float vb, bool border,
     float vk = clamp(v0 + vMar + uKGran * rho * (hga - hgb) * thin, -uVmax, uVmax);
     float vg = clamp(v0 + vMar, -uVmax, uVmax);
     float dmin = min(wa, wb);
-    float e = uFilm > 0.5 ? clamp(uTide * (wa - wb), -0.04, 0.04) : 0.0;
+    // Marea capilar hacia el borde solo en agua fina (al evaporarse); en una gota gruesa no.
+    float e = uFilm > 0.5 ? clamp(uTide * (wa - wb), -0.04, 0.04) * (1.0 - smoothstep(0.04, 0.08, max(wa, wb))) : 0.0;
     bool up = vk >= 0.0, upe = e > 0.0;
     F0 = vk * (up ? a0 : b0) + uDiff * dmin * (a0 / wa - b0 / wb) + e * (upe ? a0 : b0);
     F1 = vk * (up ? a1 : b1) + uDiff * dmin * (a1 / wa - b1 / wb) + e * (upe ? a1 : b1);

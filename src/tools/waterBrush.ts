@@ -35,7 +35,7 @@ export const BRUSH_PRESETS = {
 
 const MAX_SEGMENTS_PER_FRAME = 16;
 /** Agua de una gota del gotero (profundidad en el centro). */
-const DROP_WATER = 0.15;
+const DROP_WATER = 0.4;
 
 /**
  * Pincel de agua y pigmento. Los eventos de puntero se acumulan como una trayectoria y se

@@ -122,7 +122,7 @@ export class FilmWater implements WaterSim {
 
   inject(
     ax: number, ay: number, bx: number, by: number, r: number, q: number,
-    drag: [number, number] = [0, 0], radial = 0,
+    drag: [number, number] = [0, 0], radial = 0, cap = this.params.wcap,
   ): void {
     const p = this.params;
     const vmax = p.dragMax * p.umax;
@@ -133,7 +133,7 @@ export class FilmWater implements WaterSim {
       .set2f('uB', bx, by)
       .set1f('uR', Math.max(r, 0.5))
       .set1f('uQ', q)
-      .set1f('uWcap', p.wcap)
+      .set1f('uWcap', cap)
       .set2f('uDrag', drag[0] * s, drag[1] * s)
       .set1f('uKDrag', m > 0 ? flowScaled(p).kDrag : 0)
       .set1f('uWmin', p.wmin)
@@ -233,6 +233,8 @@ export class FilmWater implements WaterSim {
         .set1f('uAdv', p.fAdv)
         .set1f('uSpread', p.fSpread)
         .set1f('uWsp', p.fWsp)
+        .set1f('uWpin', p.wmin)
+        .set1f('uPinBreak', p.fPin)
         .set1f('uGrain', p.fGrain)
         .set1f('uDecay', Math.exp(-dt / p.fTau))
         .set1f('uLin', dt * p.e0)

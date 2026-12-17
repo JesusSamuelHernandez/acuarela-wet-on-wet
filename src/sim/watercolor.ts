@@ -115,7 +115,8 @@ export class Watercolor {
   drop(x: number, y: number, r: number, water: number, pigment = -1, load = 0, rand: () => number = Math.random): void {
     const umax = this.water.params.umax;
     if (pigment >= 0 && load > 0) this.pigments.inject(x, y, x, y, r, this.colors[pigment], load);
-    this.water.inject(x, y, x, y, r, water, [0, 0], 0.6 * umax);
+    // La gota puede ser más alta que wcap (un charco de pincel no llega a tanto).
+    this.water.inject(x, y, x, y, r, water, [0, 0], 0.6 * umax, Math.max(water * 1.1, this.water.params.wcap));
     // Salpicadura: gotitas a 1.3-2.6 radios, más pequeñas cuanto más lejos.
     const n = 3 + Math.floor(rand() * 6);
     for (let i = 0; i < n; i++) {
@@ -124,7 +125,7 @@ export class Watercolor {
       const rr = Math.max(r * (0.06 + 0.14 * rand()) * (2.6 * r / (dist + r)), 0.7);
       const sx = x + Math.cos(a) * dist, sy = y + Math.sin(a) * dist;
       if (pigment >= 0 && load > 0) this.pigments.inject(sx, sy, sx, sy, rr, this.colors[pigment], load * 0.6);
-      this.water.inject(sx, sy, sx, sy, rr, water * 0.7);
+      this.water.inject(sx, sy, sx, sy, rr, Math.min(water * 0.7, this.water.params.wcap));
     }
   }
 
@@ -152,6 +153,7 @@ export class Watercolor {
    */
   wetAll(depth = 0.02): void {
     const W = this.width, H = this.height;
+    this.water.dryNow(0); // mojar de nuevo cancela un «secar ya» en curso
     this.water.inject(W / 2, H / 2, W / 2, H / 2, 200 * Math.max(W, H), depth);
   }
 
