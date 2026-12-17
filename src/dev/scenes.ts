@@ -1,3 +1,4 @@
+import { PALETTE } from '../color/pigments';
 import type { Watercolor } from '../sim/watercolor';
 
 /**
@@ -78,6 +79,33 @@ export const SCENES: Record<string, Scene> = {
     line(x1, y0, x1, y1);
     line(x1, y1, x0, y1);
     line(x0, y1, x0, y0);
+  },
+
+  /**
+   * Paleta: una pincelada de cada color (cada uno entra en un godete libre; los ya secos se hornean)
+   * y abajo tres colores mojado sobre mojado que se mezclan como pigmento.
+   */
+  palette: (wc) => {
+    const W = wc.width, H = wc.height, r = 0.022 * H;
+    const dry = (): void => {
+      wc.water.dryNow();
+      for (let i = 0; i < 400 && wc.pigments.totals().g.some((v) => v > 1e-6); i += 20) wc.step(80);
+    };
+    PALETTE.forEach((def, i) => {
+      const slot = wc.useColor(def);
+      const col = i % 4, row = Math.floor(i / 4);
+      const x0 = W * (0.08 + 0.225 * col), y = H * (0.08 + 0.12 * row);
+      stroke(wc, slot, 0.3, r, (t) => [x0 + W * 0.17 * t, y + H * 0.02 * Math.sin(t * 6.28)]);
+      if (i % 3 === 2) dry();
+    });
+    dry();
+    wc.water.dryNow(0); // sin el secado rápido, el círculo de agua debe seguir mojado al tocarlo
+    wetCircle(wc, W * 0.5, H * 0.8, 0.15 * H);
+    wc.step(200);
+    const pick = (id: string): number => wc.useColor(PALETTE.find((d) => d.id === id)!);
+    touch(wc, W * 0.4, H * 0.76, pick('hansa'));
+    touch(wc, W * 0.6, H * 0.78, pick('phthalo'));
+    touch(wc, W * 0.5, H * 0.87, pick('quinacridone'));
   },
 
   /** Tres trazos que se tocan en húmedo. */

@@ -1,5 +1,6 @@
 import type { PigmentDef } from '../color/pigments';
-import { FullscreenQuad, PingPong, readTarget, rgba16f, rgba32f } from '../gl/framebuffer';
+import { FullscreenQuad, PingPong, readTarget, rgba16f, rgba32f, type TextureFormat } from '../gl/framebuffer';
+import { ZERO_CHANNEL_FRAG } from './baked';
 import { Program } from '../gl/program';
 import type { Paper } from '../paper/paper';
 import { PIG_ADV_FRAG, PIG_FILL_FRAG, PIG_INJECT_FRAG, SETTLE_D_FRAG, SETTLE_G_FRAG } from './pigmentShaders';
@@ -82,6 +83,10 @@ export class PigmentField {
   private readonly advP: Program;
   private readonly settleG: Program;
   private readonly settleD: Program;
+  private readonly zeroP: Program;
+  /** Formato y filtro de G y D (para crear capas compatibles, p. ej. la horneada). */
+  readonly format: TextureFormat;
+  readonly filter: number;
 
   constructor(
     private readonly gl: WebGL2RenderingContext,
@@ -94,6 +99,8 @@ export class PigmentField {
     const fmt = format === 'float' ? rgba32f(gl) : rgba16f(gl);
     // La simulación solo usa texelFetch; el filtro lineal es para el render (float32 lo necesita como extensión).
     const filter = format === 'half' || gl.getExtension('OES_texture_float_linear') ? gl.LINEAR : gl.NEAREST;
+    this.format = fmt;
+    this.filter = filter;
     this.G = new PingPong(gl, paper.width, paper.height, fmt, filter);
     this.D = new PingPong(gl, paper.width, paper.height, fmt, filter);
     this.injectP = new Program(gl, PIG_INJECT_FRAG);
@@ -101,6 +108,7 @@ export class PigmentField {
     this.advP = new Program(gl, PIG_ADV_FRAG);
     this.settleG = new Program(gl, SETTLE_G_FRAG);
     this.settleD = new Program(gl, SETTLE_D_FRAG);
+    this.zeroP = new Program(gl, ZERO_CHANNEL_FRAG);
     this.clear();
   }
 
@@ -199,6 +207,18 @@ export class PigmentField {
     this.quad.pass(this.settleD, this.D.write, this.G.read);
     this.G.swap();
     this.D.swap();
+  }
+
+  /** Vacía el canal `index` en G y D (la goma, en G.a, se conserva). */
+  zeroChannel(index: number): void {
+    const chan = [0, 0, 0, 0];
+    chan[index] = 1;
+    for (const pp of [this.G, this.D]) {
+      this.zeroP.use();
+      this.gl.uniform4fv(this.zeroP.loc('uChan'), chan);
+      this.quad.pass(this.zeroP, pp.write, pp.read);
+      pp.swap();
+    }
   }
 
   /** Lee G y D a CPU (lento; solo pruebas). */

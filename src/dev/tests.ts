@@ -1,3 +1,4 @@
+import { FULL_STRENGTH_MASS, PALETTE, pigmentFromColor, spectralOf, srgbToHex, swatchSrgb } from '../color/pigments';
 import type { GLCaps } from '../gl/context';
 import { readTarget, type FullscreenQuad } from '../gl/framebuffer';
 import type { Paper } from '../paper/paper';
@@ -753,4 +754,81 @@ export function runTests(api: TestApi): Record<string, unknown> {
 
   out.elapsedMs = Math.round(performance.now() - t0);
   return out;
+}
+
+/**
+ * Godetes y colores (?test=colors): reutilizar un canal ya seco no cambia el color de la hoja (lo fijado
+ * se hornea con el mismo K y S), con pintura húmeda en los 3 canales no se reasigna ninguno, y un color
+ * que ya está en un godete reutiliza ese godete.
+ */
+export function runColorTests(api: TestApi): Record<string, unknown> {
+  const { sim, wc, gl } = api;
+  calibratedDrying(sim);
+  wc.clear();
+  const H = wc.height, W = wc.width;
+  const spots = [[0.3, 0.3], [0.7, 0.4], [0.5, 0.7]].map(([x, y]) => [x * W, y * H]);
+  spots.forEach(([x, y], i) => {
+    for (let k = 0; k < 6; k++) wc.inject(x, y, x, y, 0.08 * H, 0.03, i, 0.3);
+  });
+  // Mancha mezclada (canales 0 y 2) para comprobar el horneado sobre una mezcla.
+  for (let k = 0; k < 4; k++) {
+    wc.inject(0.5 * W, 0.45 * H, 0.5 * W, 0.45 * H, 0.06 * H, 0.03, 0, 0.3);
+    wc.inject(0.5 * W, 0.45 * H, 0.5 * W, 0.45 * H, 0.06 * H, 0.03, 2, 0.3);
+  }
+  sim.dryNow();
+  let frames = 0;
+  while (frames < 4000) {
+    wc.step();
+    frames++;
+    if (frames % 50 === 0 && wc.pigments.totals().g.every((v) => v < 1e-6)) break;
+  }
+  const scale = 1 / FULL_STRENGTH_MASS;
+  // K (8 bandas) y S totales por texel de la capa seca: D con los pigmentos de sus canales + horneado.
+  const dryKS = (): Float32Array => {
+    const d = wc.pigments.readBack().d;
+    const lo = readTarget(gl, wc.baked.lo.read), hi = readTarget(gl, wc.baked.hi.read), s = readTarget(gl, wc.baked.s.read);
+    const sp = wc.pigments.defs.map(spectralOf);
+    const n = d.length / 4;
+    const out = new Float32Array(n * 9);
+    for (let t = 0; t < n; t++) {
+      for (let b = 0; b < 8; b++) {
+        let k = b < 4 ? lo[t * 4 + b] : hi[t * 4 + b - 4];
+        for (let c = 0; c < 3; c++) k += d[t * 4 + c] * scale * sp[c].K[b];
+        out[t * 9 + b] = k;
+      }
+      let sv = s[t * 4];
+      for (let c = 0; c < 3; c++) sv += d[t * 4 + c] * scale * sp[c].S[0];
+      out[t * 9 + 8] = sv;
+    }
+    return out;
+  };
+  const before = dryKS();
+  const defsBefore = wc.pigments.defs.map((d) => d.id);
+  const hansa = PALETTE.find((d) => d.id === 'hansa')!;
+  const slot = wc.useColor(hansa);
+  const after = dryKS();
+  let maxK = 0, maxDiff = 0;
+  for (let i = 0; i < before.length; i++) {
+    maxK = Math.max(maxK, before[i]);
+    maxDiff = Math.max(maxDiff, Math.abs(before[i] - after[i]));
+  }
+  const dSlot = wc.pigments.totals().d[slot];
+  const reuse = wc.useColor(hansa);
+
+  // Pintura húmeda en los 3 canales: un cuarto color no debe quitarle el canal a ninguno.
+  spots.forEach(([x, y], i) => wc.inject(x, y, x, y, 0.05 * H, 0.03, i, 0.3));
+  const blocked = wc.useColor(PALETTE.find((d) => d.id === 'quinacridone')!);
+  const custom = pigmentFromColor('#7a4fa0');
+  return {
+    frames,
+    defsBefore,
+    slot,
+    defsAfter: wc.pigments.defs.map((d) => d.id),
+    bakeRelDiff: maxK > 0 ? maxDiff / maxK : -1,
+    maxK,
+    freedSlotMassD: dSlot,
+    reuseSameSlot: reuse === slot,
+    blockedWhenAllWet: blocked === -1,
+    customSwatch: srgbToHex(swatchSrgb(custom)),
+  };
 }

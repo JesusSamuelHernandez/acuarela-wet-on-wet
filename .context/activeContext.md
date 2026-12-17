@@ -118,3 +118,11 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 - **Regresión tras ese cambio (malla 3:4, res 128):** conservación 0, sin NaN (maxU 0.13). Anillo ultra **2.92** (antes 1.76) y ftalo 2.69: el borde oscuro se reforzó. **Bloom 0.90** (antes 0.73): se debilitó; hay que recuperarlo. Escena A edge/mid 0.98 (antes 1.10). Tocar: ultra r90 0.39, ftalo 0.46, fuera 0.
 - **Tinta:** INK_PARAMS (kStain 4e-4, kSpread 0.1, gumLife 80) y difusión 0.006. Falta la verificación visual.
 - **Publicación:** repo público https://github.com/JesusSamuelHernandez/acuarela-wet-on-wet (cuenta personal; autor local je34.41@gmail.com). Cada push a main despliega a https://jesussamuelhernandez.github.io/acuarela-wet-on-wet/ (Pages vía Actions). Primer despliegue verificado el 2026-12-17.
+
+## Tarea 7a: paleta y cualquier color (2026-12-17)
+- Estudio de watercolor-playground: guarda en cada texel la absorbancia espectral (7 coeficientes) en vez de un id de pigmento, así que cualquier color hex cabe (sRGB → espectro con los primarios de spectral.js). Contra: todos los colores comparten la misma física.
+- Nuestra solución híbrida: se mantienen 3 canales con física propia (godetes). `Watercolor.useColor(def)` busca, en este orden, el mismo id, un canal vacío o un canal seco (G ≈ 0); si el canal tenía pigmento fijado, `BakedLayer` lo hornea en K (8 bandas) y S y el canal se vacía. Si los 3 canales están mojados, devuelve -1 y la UI pide esperar o secar (S). Lo horneado ya no se levanta.
+- Render: la capa seca suma D + horneado (K y S lineales en la masa). La prueba `?test=colors` da una diferencia relativa de K/S de 7e-8 al hornear, bloqueo con los 3 mojados y reutilización del mismo canal.
+- `pigmentFromColor(hex, rasgos)`: primarios de spectral.js promediados a 8 bandas, más Newton con la pseudoinversa de BAND_TO_RGB para que la muestra coincida con el hex. `PALETTE` tiene 13 pigmentos con su comportamiento; `PIGMENTS` (los 3 iniciales) no cambia para escenas y pruebas.
+- UI: Agua (4), 3 godetes (5-7), paleta de 13 y "cualquier color" (input color). Escena `?demo=palette`.
+- Pendiente de la Tarea 7: pincel fino por velocidad, gotero y salpicadura, pausa del secado y modo demo.

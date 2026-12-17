@@ -25,6 +25,11 @@ uniform sampler2D uD;        // pigmento fijado
 uniform float uMassScale;    // 1 / masa de "fuerza completa"
 uniform sampler2D uIG;       // tinta en suspensión (r)
 uniform sampler2D uID;       // tinta fijada (r)
+// Capa seca horneada (colores cuyo canal se reutilizó): K por banda (lo, hi) y S, ya en fuerza completa.
+uniform sampler2D uBLo;
+uniform sampler2D uBHi;
+uniform sampler2D uBS;
+uniform float uBaked;        // 0 = no hay capa horneada
 // Kubelka-Munk espectral, 8 bandas en dos vec4 (lo = 400-550 nm, hi = 550-700 nm).
 // Pigmento p (0..2 colores, 3 tinta): K y S por unidad de fuerza completa en uK[2p], uK[2p+1].
 uniform vec4 uK[8];
@@ -43,12 +48,13 @@ vec4 layerKM(vec4 KX, vec4 SX, vec4 Rg) {
   return mix(Rs, Rg * exp(-2.0 * KX), lessThan(SX, vec4(1e-4)));
 }
 
-// Reflectancia de la mezcla x (cantidades en fuerza completa: 3 colores + tinta) sobre Rg.
-void glaze(vec4 x, inout vec4 Rlo, inout vec4 Rhi) {
-  vec4 klo = x.x * uK[0] + x.y * uK[2] + x.z * uK[4] + x.w * uK[6];
-  vec4 khi = x.x * uK[1] + x.y * uK[3] + x.z * uK[5] + x.w * uK[7];
-  vec4 slo = x.x * uS[0] + x.y * uS[2] + x.z * uS[4] + x.w * uS[6];
-  vec4 shi = x.x * uS[1] + x.y * uS[3] + x.z * uS[5] + x.w * uS[7];
+// Reflectancia de la mezcla x (cantidades en fuerza completa: 3 colores + tinta) sobre Rg, más una
+// absorción (k0lo, k0hi) y dispersión s0 ya sumadas (la capa horneada; 0 en la capa húmeda).
+void glaze(vec4 x, vec4 k0lo, vec4 k0hi, float s0, inout vec4 Rlo, inout vec4 Rhi) {
+  vec4 klo = k0lo + x.x * uK[0] + x.y * uK[2] + x.z * uK[4] + x.w * uK[6];
+  vec4 khi = k0hi + x.x * uK[1] + x.y * uK[3] + x.z * uK[5] + x.w * uK[7];
+  vec4 slo = vec4(s0) + x.x * uS[0] + x.y * uS[2] + x.z * uS[4] + x.w * uS[6];
+  vec4 shi = vec4(s0) + x.x * uS[1] + x.y * uS[3] + x.z * uS[5] + x.w * uS[7];
   Rlo = layerKM(klo, slo, Rlo);
   Rhi = layerKM(khi, shi, Rhi);
 }
@@ -73,8 +79,10 @@ void main() {
 
   // Veladuras (Kubelka-Munk espectral): la capa fijada sobre el papel y encima la húmeda.
   vec4 Rlo = uPaperR[0], Rhi = uPaperR[1];
-  glaze(vec4(texture(uD, vUv).rgb, texture(uID, vUv).r) * uMassScale, Rlo, Rhi);
-  glaze(vec4(texture(uG, vUv).rgb, texture(uIG, vUv).r) * uMassScale, Rlo, Rhi);
+  // La capa seca junta lo fijado (D, tinta) y lo horneado: K y S se suman con la masa.
+  glaze(vec4(texture(uD, vUv).rgb, texture(uID, vUv).r) * uMassScale,
+        texture(uBLo, vUv) * uBaked, texture(uBHi, vUv) * uBaked, texture(uBS, vUv).r * uBaked, Rlo, Rhi);
+  glaze(vec4(texture(uG, vUv).rgb, texture(uIG, vUv).r) * uMassScale, vec4(0.0), vec4(0.0), 0.0, Rlo, Rhi);
   vec3 lin = vec3(dot(uM[0], Rlo) + dot(uM[1], Rhi), dot(uM[2], Rlo) + dot(uM[3], Rhi), dot(uM[4], Rlo) + dot(uM[5], Rhi));
   // El relieve y la humedad se aplican sobre el color en pantalla (como el papel calibrado de antes).
   vec3 col = toSrgb(lin) * shade * valley;
@@ -108,6 +116,8 @@ export interface PigmentLayers {
   defs: PigmentDef[];
   /** Tinta de la pluma (canal r de sus G y D) y su color. */
   ink?: { g: RenderTarget; d: RenderTarget; def: PigmentDef };
+  /** Capa seca horneada (ver BakedLayer). */
+  baked?: { lo: RenderTarget; hi: RenderTarget; s: RenderTarget };
 }
 
 export interface ViewOptions {
@@ -141,6 +151,9 @@ export class PaperView {
     // Sin tinta se enlaza D como relleno (su absorbancia queda a 0).
     (pigments.ink?.g ?? pigments.d).bindTexture(4);
     (pigments.ink?.d ?? pigments.d).bindTexture(5);
+    (pigments.baked?.lo ?? pigments.d).bindTexture(6);
+    (pigments.baked?.hi ?? pigments.d).bindTexture(7);
+    (pigments.baked?.s ?? pigments.d).bindTexture(8);
     // K y S de los 3 colores y la tinta (pigmento ausente: K = S = 0, no tiñe).
     const K = new Float32Array(32), S = new Float32Array(32);
     const defs = [pigments.defs[0], pigments.defs[1], pigments.defs[2], pigments.ink?.def];
@@ -163,6 +176,10 @@ export class PaperView {
       .set1i('uD', 3)
       .set1i('uIG', 4)
       .set1i('uID', 5)
+      .set1i('uBLo', 6)
+      .set1i('uBHi', 7)
+      .set1i('uBS', 8)
+      .set1f('uBaked', pigments.baked ? 1 : 0)
       .set1f('uMassScale', 1 / FULL_STRENGTH_MASS)
       .set2f('uTexel', 1 / paper.width, 1 / paper.height)
       .set1f('uRelief', preset.relief)

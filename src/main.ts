@@ -1,5 +1,5 @@
 import './style.css';
-import { INK, PIGMENTS, swatchSrgb } from './color/pigments';
+import { INK, PALETTE, pigmentFromColor, srgbToHex, swatchSrgb, type PigmentDef } from './color/pigments';
 import { SCENES } from './dev/scenes';
 import { createGL, showUnsupported, UnsupportedError } from './gl/context';
 import { FullscreenQuad } from './gl/framebuffer';
@@ -73,6 +73,7 @@ function main(): void {
   const layers = () => ({
     g: wc.pigments.G.read, d: wc.pigments.D.read, defs: wc.pigments.defs,
     ink: { g: wc.ink.G.read, d: wc.ink.D.read, def: INK },
+    baked: { lo: wc.baked.lo.read, hi: wc.baked.hi.read, s: wc.baked.s.read },
   });
   const clearSheet = (): void => {
     fill.cancel();
@@ -147,25 +148,86 @@ function main(): void {
   selectTool('brush');
   section('Color');
 
-  const pigButtons: HTMLButtonElement[] = [];
-  const selectPigment = (index: number): void => {
-    brush.settings.pigment = index;
-    pigButtons.forEach((b, i) => {
-      b.classList.toggle('on', i - 1 === index);
-    });
-  };
-  ['Agua', ...PIGMENTS.map((p) => p.name)].forEach((label, i) => {
+  // Color: 3 godetes (los canales de pigmento con física propia) que se llenan desde la paleta o con
+  // cualquier color. Un godete con pintura ya seca se libera solo (lo seco se hornea y no cambia);
+  // si los 3 tienen pintura húmeda de otros colores, hay que esperar o secar (S).
+  const hexOf = (def: PigmentDef): string => srgbToHex(swatchSrgb(def));
+  const colorMsg = document.createElement('p');
+  colorMsg.className = 'note';
+  const waterBtn = document.createElement('button');
+  waterBtn.className = 'swatch';
+  waterBtn.textContent = '4 · Agua';
+  waterBtn.title = 'Pincel con agua limpia';
+  waterBtn.addEventListener('click', () => selectPigment(-1));
+  bar.appendChild(waterBtn);
+
+  const slotRow = document.createElement('div');
+  slotRow.className = 'slots';
+  bar.appendChild(slotRow);
+  const slotButtons = [0, 1, 2].map((i) => {
     const b = document.createElement('button');
     b.className = 'swatch';
-    if (i > 0) {
-      const [r, g, bl] = swatchSrgb(PIGMENTS[i - 1]).map((v) => Math.round(v * 255));
-      b.style.setProperty('--c', `rgb(${r},${g},${bl})`);
-    }
-    b.textContent = `${i + 4} · ${label}`;
-    b.addEventListener('click', () => selectPigment(i - 1));
-    bar.appendChild(b);
-    pigButtons.push(b);
+    b.addEventListener('click', () => selectPigment(i));
+    slotRow.appendChild(b);
+    return b;
   });
+
+  const grid = document.createElement('div');
+  grid.className = 'palette';
+  bar.appendChild(grid);
+  const paletteButtons = new Map<string, HTMLButtonElement>();
+  const chip = (def: PigmentDef): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.title = def.name;
+    b.style.setProperty('--c', hexOf(def));
+    b.addEventListener('click', () => chooseColor(def));
+    return b;
+  };
+  for (const def of PALETTE) {
+    const b = chip(def);
+    grid.appendChild(b);
+    paletteButtons.set(def.id, b);
+  }
+  // Cualquier color: el selector del navegador; se vuelve un pigmento de comportamiento medio.
+  const custom = document.createElement('label');
+  custom.className = 'chip custom';
+  custom.title = 'Cualquier color';
+  const picker = document.createElement('input');
+  picker.type = 'color';
+  picker.value = '#7a4fa0';
+  picker.addEventListener('change', () => chooseColor(pigmentFromColor(picker.value, { name: picker.value })));
+  custom.appendChild(picker);
+  grid.appendChild(custom);
+  bar.appendChild(colorMsg);
+
+  const refreshColor = (): void => {
+    const sel = brush.settings.pigment;
+    waterBtn.classList.toggle('on', sel < 0);
+    wc.pigments.defs.forEach((def, i) => {
+      const b = slotButtons[i];
+      b.textContent = `${i + 5} · ${def.name}`;
+      b.style.setProperty('--c', hexOf(def));
+      b.classList.toggle('on', i === sel);
+    });
+    const selId = sel >= 0 ? wc.pigments.defs[sel].id : '';
+    for (const [id, b] of paletteButtons) b.classList.toggle('on', id === selId);
+    custom.classList.toggle('on', selId.startsWith('custom-'));
+  };
+  const selectPigment = (index: number): void => {
+    brush.settings.pigment = index;
+    if (index >= 0) wc.touch(index);
+    colorMsg.textContent = '';
+    refreshColor();
+  };
+  const chooseColor = (def: PigmentDef): void => {
+    const slot = wc.useColor(def);
+    if (slot < 0) {
+      colorMsg.textContent = 'Los 3 godetes tienen pintura húmeda de otros colores: espera a que seque uno o pulsa S para secar.';
+      return;
+    }
+    selectPigment(slot);
+  };
 
   // Deslizador con etiqueta; `log` = escala logarítmica (para tasas). Devuelve un setter.
   const slider = (label: string, title: string, min: number, max: number, value: number,
@@ -275,8 +337,7 @@ function main(): void {
     if (e.key === '1' || e.key === '2' || e.key === '3') {
       selectPaper((Object.keys(PAPER_PRESETS) as PaperKind[])[Number(e.key) - 1]);
     }
-    const n = Number(e.key); // 4 = agua, 5.. = pigmentos
-    if (/^[4-9]$/.test(e.key) && n - 5 < PIGMENTS.length) selectPigment(n - 5);
+    if (/^[4-7]$/.test(e.key)) selectPigment(Number(e.key) - 5); // 4 = agua, 5-7 = godetes
     if (k === 'c') clearSheet();
     if (k === 'b') selectTool('brush');
     if (k === 'f') selectTool('pen');
@@ -315,7 +376,7 @@ function main(): void {
       const pre = document.createElement('pre');
       pre.id = 'result';
       try {
-        const { runTests, runDiag, runPigmentTests, runEdgeTests } = await import('./dev/tests');
+        const { runTests, runDiag, runPigmentTests, runEdgeTests, runColorTests } = await import('./dev/tests');
         const mode = params.get('test');
         const result =
           mode === 'diag'
@@ -324,7 +385,9 @@ function main(): void {
               ? runPigmentTests(api)
               : mode === 'edges'
                 ? runEdgeTests(api)
-                : runTests(api);
+                : mode === 'colors'
+                  ? runColorTests(api)
+                  : runTests(api);
         pre.textContent = JSON.stringify(result);
       } catch (e) {
         pre.textContent = `ERROR: ${e instanceof Error ? e.stack : String(e)}`;
@@ -341,6 +404,7 @@ function main(): void {
     const scene = SCENES[name];
     if (scene) scene(wc);
     else console.warn(`[demo] escena desconocida: ${name} (hay: ${Object.keys(SCENES).join(', ')})`);
+    selectPigment(brush.settings.pigment); // la escena puede haber cambiado los godetes
   }
 
   // ?warm=N avanza N sub-pasos antes de empezar (para ver el resultado seco en capturas).
