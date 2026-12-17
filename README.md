@@ -4,7 +4,7 @@ Simulador de acuarela en el navegador (WebGL2 + TypeScript + Vite). El agua, el 
 
 ## Qué se puede hacer
 
-- **Color:** paletas propuestas (clásica, paisaje, marina, otoño, flores, tríada, monocromos) con pigmentos de acuarela (cada uno con su granulación y su poder de tinción) y cualquier color con el selector. Hasta 3 colores mojados a la vez; lo seco conserva su color.
+- **Color:** paletas propuestas (clásica, paisaje, marina, otoño, flores, tríada, monocromos) con pigmentos de acuarela (cada uno con su granulación y su poder de tinción) y cualquier color con el selector. Sin límite de colores mojados a la vez: cada punto de la hoja guarda su propia mezcla espectral.
 - **Pincel** (B) con agua y carga de pigmento por separado, y modo **Tocar** (T) para dejar caer color en zonas mojadas.
 - **Pluma fuente** (F) con tinta china: línea nítida en seco, se abre en lo mojado.
 - **Gotero** (G): una gota cargada de agua (con el color elegido o limpia) que conserva su cúpula, empuja el agua y salpica gotitas; sobre papel seco su borde queda anclado.
@@ -12,6 +12,11 @@ Simulador de acuarela en el navegador (WebGL2 + TypeScript + Vite). El agua, el 
 - **Mojar la hoja** (M), **secar ya** (S), **limpiar** (C) y **descargar PNG** (P).
 - La hoja abre mojada y no se seca sola: todo queda húmedo hasta «Secar ya» (S), salvo que se active «Secado natural».
 - Controles de flujo del agua, secado natural y su velocidad, tipo, rugosidad y grano del papel.
+- Cuanta más agua tiene la hoja, más lejos viaja el pigmento (mojar varias veces abre más las manchas).
+
+## Interfaz
+
+Una barra de iconos de vidrio a la izquierda: herramientas (pincel, pluma, gotero, relleno), color, papel, agua, secado, mojar la hoja, hoja nueva, descargar y ayuda. Los iconos con opciones despliegan una tarjeta junto a ellos (se cierra con otro clic, Escape o tocando la hoja). Arriba a la derecha, un indicador muestra cuánta hoja está mojada.
 
 ## Física
 

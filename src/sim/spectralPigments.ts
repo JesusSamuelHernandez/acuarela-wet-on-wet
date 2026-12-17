@@ -117,7 +117,7 @@ export class SpectralPigmentField {
     this.water.setContactUniforms(prog, 6);
     prog.set1f('uVmax', p.vmax).set1f('uKGran', p.kGran).set1f('uGranFine', p.granFine)
       .set1f('uKSpread', p.kSpread).set1f('uSpreadGrain', p.spreadGrain).set1f('uGamSat', p.gamSat)
-      .set1f('uDiff', p.diff).set1f('uDiffGum', p.diffGum);
+      .set1f('uDiff', p.diff).set1f('uDiffGum', p.diffGum).set1f('uDiffDepth', p.diffDepth);
     this.quad.pass(prog, this.G.write);
     this.G.swap();
   }

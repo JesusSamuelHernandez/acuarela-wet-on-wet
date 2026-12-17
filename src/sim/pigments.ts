@@ -46,6 +46,11 @@ export interface PigmentParams {
   diffGum: number;
   /** Velocidad máxima del pigmento por componente (texel/paso). */
   vmax: number;
+  /**
+   * Cuánto crece la difusión con el agua: ×(1 + diffDepth·k), k = 0 con una mano de agua (0.02) y 1
+   * desde 0.12 (unas 6). Con tope 0.05 por cara para que las salidas nunca superen la masa de la celda.
+   */
+  diffDepth: number;
 }
 
 export const DEFAULT_PIGMENT_PARAMS: PigmentParams = {
@@ -61,7 +66,8 @@ export const DEFAULT_PIGMENT_PARAMS: PigmentParams = {
   gamSat: 0.5,
   gumLife: 300,
   diffGum: 0.02,
-  vmax: 0.2, // con difusión ≤ 4·0.04 las salidas por celda nunca superan g
+  vmax: 0.2, // con difusión ≤ 4·0.05 las salidas por celda nunca superan g
+  diffDepth: 1.5,
 };
 
 export interface PigmentTotals {
@@ -165,7 +171,7 @@ export class PigmentField {
     this.water.setContactUniforms(this.advP, 3);
     this.advP.set1f('uVmax', p.vmax).set1f('uKGran', p.kGran).set1f('uGranFine', p.granFine)
       .set1f('uKSpread', p.kSpread).set1f('uSpreadGrain', p.spreadGrain).set1f('uGamSat', p.gamSat)
-      .set1f('uDiffGum', p.diffGum);
+      .set1f('uDiffGum', p.diffGum).set1f('uDiffDepth', p.diffDepth);
     const d = this.prop((x) => x.diffusion);
     const rho = this.prop((x) => x.density);
     gl.uniform3f(this.advP.loc('uDiff'), d[0], d[1], d[2]);

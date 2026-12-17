@@ -842,3 +842,40 @@ export function runWetAllTest(api: TestApi): Record<string, unknown> {
   }
   return out;
 }
+
+/**
+ * Expansión según el agua (?test=spread): moja la hoja 1, 3 y 6 veces, toca con pigmento en el centro
+ * y mide tras 2400 sub-pasos (~10 s) el radio medio cuadrático de la masa y el radio donde la masa
+ * cae al 10% del máximo (texels). Más agua debe dar manchas más abiertas.
+ */
+export function runSpreadTest(api: TestApi): Record<string, unknown> {
+  const { sim, wc } = api;
+  const out: Record<string, unknown> = { model: sim.film ? 'pelicula' : 'someras' };
+  const hansa = wc.useColor(PALETTE.find((d) => d.id === 'hansa')!);
+  const W = wc.width, H = wc.height, cx = W / 2, cy = H / 2;
+  for (const n of [1, 3, 6]) {
+    wc.clear();
+    sim.params.dryRate = 0;
+    for (let i = 0; i < n; i++) wc.wetAll();
+    for (let k = 0; k < 3; k++) wc.inject(cx, cy, cx, cy, 0.03 * H, 0.004, hansa, 0.03);
+    wc.step(2400);
+    const { g, d } = wc.pigments.readBack();
+    let sm = 0, smr2 = 0, mx = 0;
+    const m = new Float32Array(W * H);
+    for (let t = 0; t < W * H; t++) {
+      m[t] = g[t * 4] + d[t * 4];
+      mx = Math.max(mx, m[t]);
+      const x = (t % W) + 0.5 - cx, y = Math.floor(t / W) + 0.5 - cy;
+      sm += m[t];
+      smr2 += m[t] * (x * x + y * y);
+    }
+    let r10 = 0;
+    for (let t = 0; t < W * H; t++) {
+      if (m[t] < 0.1 * mx) continue;
+      const x = (t % W) + 0.5 - cx, y = Math.floor(t / W) + 0.5 - cy;
+      r10 = Math.max(r10, Math.hypot(x, y));
+    }
+    out[`x${n}`] = { rms: +Math.sqrt(smr2 / sm).toFixed(2), r10: +r10.toFixed(1), masa: +sm.toFixed(3) };
+  }
+  return out;
+}

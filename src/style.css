@@ -1,4 +1,4 @@
-/* Mesa minimalista con la hoja encima y el panel de herramientas aparte. */
+/* Mesa minimalista con la hoja encima y una barra de iconos de vidrio. */
 :root {
   --desk: #e7e3db;
   --panel: #f7f5f0;
@@ -41,117 +41,237 @@ body { display: flex; }
   cursor: crosshair;
 }
 
-#panel {
-  width: 236px;
+/* ---------- Barra de iconos de vidrio ---------- */
+:root {
+  --glass: rgba(255, 255, 255, 0.55);
+  --glass-strong: rgba(255, 255, 255, 0.72);
+  --glass-line: rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 10px 30px -8px rgba(70, 60, 120, 0.22), 0 2px 6px rgba(70, 60, 120, 0.08);
+}
+
+#desk { position: relative; }
+
+#panel.dock {
   flex: none;
-  box-sizing: border-box;
-  padding: 18px 16px;
-  overflow-y: auto;
-  background: var(--panel);
-  border-right: 1px solid var(--line);
-}
-
-#panel h1 {
-  margin: 0 0 14px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-#panel section {
+  align-self: center;
+  margin-left: 14px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: 26px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  z-index: 10;
 }
+/* Ventanas bajas: iconos más pequeños para que la barra quepa (las etiquetas no deben recortarse). */
+/* El tamaño del icono se ajusta a la altura de la ventana para que la barra quepa entera. */
+:root { --btn: clamp(32px, calc((100vh - 96px) / 13), 52px); }
 
-#panel h2 {
-  flex-basis: 100%;
-  margin: 0 0 2px;
+.dock-sep { width: 30px; height: 1px; margin: 4px 0; background: rgba(120, 110, 150, 0.18); flex: none; }
+
+.dock-btn {
+  position: relative;
+  flex: none;
+  width: var(--btn);
+  height: var(--btn);
+  padding: calc(var(--btn) * 0.1);
+  border: 0;
+  border-radius: calc(var(--btn) * 0.31);
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.dock-btn .glass-icon { width: 100%; height: 100%; display: block; overflow: visible; transition: transform 0.18s ease; }
+.dock-btn:hover .glass-icon { transform: translateY(-2px) scale(1.06); }
+.dock-btn:active .glass-icon { transform: scale(0.94); }
+.dock-btn.on, .dock-btn.open { background: rgba(255, 255, 255, 0.75); box-shadow: 0 4px 14px -6px rgba(80, 60, 160, 0.35); }
+.dock-btn.on::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  width: 4px;
+  height: 18px;
+  margin-top: -9px;
+  border-radius: 2px;
+  background: linear-gradient(#a98bff, #5b6cff);
+}
+/* Etiqueta al pasar el ratón. */
+.dock-btn::after {
+  content: attr(data-label);
+  position: absolute;
+  left: calc(100% + 14px);
+  top: 50%;
+  transform: translate(-4px, -50%);
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(40, 36, 60, 0.82);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 30;
+}
+.dock-btn:hover::after { opacity: 1; transform: translate(0, -50%); }
+.dock-btn.open::after { opacity: 0; }
+
+/* ---------- Tarjetas de opciones ---------- */
+.pop {
+  position: fixed;
+  z-index: 20;
+  width: 252px;
+  box-sizing: border-box;
+  padding: 14px 14px 16px;
+  border-radius: 22px;
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shadow), 0 30px 60px -20px rgba(90, 70, 170, 0.25);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  animation: pop-in 0.16s ease-out;
+}
+.pop[hidden] { display: none; }
+@keyframes pop-in { from { opacity: 0; transform: translateX(-6px) scale(0.98); } }
+.pop h2 {
+  margin: 0 0 10px;
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
 }
+.pop-body { display: flex; flex-wrap: wrap; gap: 8px; }
 
-#panel button {
-  padding: 5px 9px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #fffdf9;
+.pop button {
+  padding: 7px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.6);
   color: var(--ink);
   font: inherit;
   cursor: pointer;
+  box-shadow: 0 2px 6px -3px rgba(70, 60, 120, 0.25);
+  transition: background 0.15s ease, box-shadow 0.15s ease;
 }
-#panel button:hover { border-color: #bdb6a8; }
-#panel button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
-
-/* Botón de color: muestra del pigmento a la izquierda. */
-#panel button.swatch { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; white-space: nowrap; }
-#panel button.swatch::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  flex: none;
-  background: var(--c, transparent);
-  border: 1px solid rgba(0, 0, 0, 0.15);
+.pop button:hover { background: rgba(255, 255, 255, 0.95); }
+.pop button.on {
+  background: linear-gradient(135deg, rgba(169, 139, 255, 0.95), rgba(91, 108, 255, 0.95));
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 6px 16px -6px rgba(91, 108, 255, 0.7);
 }
 
-#panel .slider {
+.pop .row { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+
+.pop .slider {
   flex-basis: 100%;
   display: grid;
-  grid-template-columns: 64px 1fr;
+  grid-template-columns: 70px 1fr;
   align-items: center;
-  gap: 6px;
-  color: #5d5952;
+  gap: 8px;
+  color: #57526a;
 }
-#panel .slider input { width: 100%; accent-color: var(--accent); }
+.pop .slider input { width: 100%; accent-color: #6d63ff; }
 
-#panel .hint { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
-#panel kbd {
-  padding: 0 4px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: #fff;
+.pop .hint { margin: 0; color: #57526a; font-size: 12px; line-height: 1.8; }
+.pop kbd {
+  padding: 0 5px;
+  border: 1px solid rgba(120, 110, 150, 0.25);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.8);
   font: 11px ui-monospace, monospace;
 }
 
-/* Pantallas estrechas: el panel pasa abajo. */
-@media (max-width: 700px) {
-  body { flex-direction: column-reverse; }
-  #panel { width: auto; max-height: 40vh; border-right: 0; border-top: 1px solid var(--line); }
+/* Color: agua o color actual, paleta y cualquier color. */
+.pop .current { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.pop button.swatch { display: flex; align-items: center; gap: 10px; width: 100%; white-space: nowrap; text-align: left; }
+.pop button.swatch::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--c, transparent);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 2px 6px -1px var(--c, transparent);
 }
-
-/* Color: godetes activos, paleta y cualquier color */
-#panel .slots { display: flex; flex-direction: column; gap: 6px; width: 100%; }
-#panel .palette { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: 100%; margin-top: 4px; }
-#panel .chip {
+.pop button.swatch.water::before { background: radial-gradient(circle at 35% 30%, #fff, #bfe3ff 60%, #8fb8de); }
+.pop button.swatch.on::before { box-shadow: 0 0 0 2px #fff, 0 2px 6px -1px var(--c, transparent); }
+.pop .palette { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; width: 100%; margin-top: 2px; }
+.pop .chip {
   aspect-ratio: 1;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.18);
+  border: 0;
   background: var(--c, #fff);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1), 0 3px 8px -3px var(--c, transparent);
   cursor: pointer;
+  transition: transform 0.12s ease;
 }
-#panel .chip.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--accent); border-color: transparent; }
-#panel .chip.custom {
+.pop .chip:hover { transform: scale(1.12); background: var(--c, #fff); }
+.pop .chip.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #6d63ff; }
+.pop .chip.custom {
   position: relative;
   overflow: hidden;
   background: conic-gradient(#e0301e, #f2d013, #4f7d2a, #0e5a9c, #4b2c7a, #c8306a, #e0301e);
 }
-#panel .chip.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
-#panel .note { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: #9a4a2a; min-height: 0; }
-#panel .note:empty { display: none; }
-#panel .palette-select {
+.pop .chip.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.pop .palette-select {
   width: 100%;
-  margin-top: 6px;
-  padding: 6px 8px;
+  padding: 7px 10px;
   font: inherit;
   color: var(--ink);
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 12px;
+}
+
+/* ---------- Indicador de humedad ---------- */
+.wet-badge {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 20px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  pointer-events: auto;
+  user-select: none;
+}
+.wet-badge svg { width: 26px; height: 32px; flex: none; filter: drop-shadow(0 4px 6px rgba(47, 107, 255, 0.35)); }
+.wet-badge .wb-level { transition: y 0.6s ease; }
+.wet-badge .wb-text { display: flex; flex-direction: column; line-height: 1.25; }
+.wet-badge b { font-size: 13px; font-weight: 600; }
+.wet-badge span { font-size: 11px; color: var(--muted); }
+.wet-badge[data-state='dry'] svg { filter: drop-shadow(0 4px 6px rgba(120, 110, 100, 0.25)); }
+
+/* Pantallas estrechas: la barra pasa abajo, en horizontal. */
+@media (max-width: 700px) {
+  body { flex-direction: column-reverse; }
+  #panel.dock {
+    flex-direction: row;
+    margin: 0 10px 10px;
+    max-width: calc(100vw - 20px);
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    align-self: center;
+  }
+  .dock-sep { width: 1px; height: 30px; margin: 0 4px; }
+  .dock-btn.on::before { left: 50%; top: auto; bottom: -6px; width: 18px; height: 4px; margin: 0 0 0 -9px; }
+  .dock-btn::after { display: none; }
+  .wet-badge { top: 10px; right: 10px; }
 }

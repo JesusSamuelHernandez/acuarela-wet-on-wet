@@ -235,6 +235,7 @@ export class FilmWater implements WaterSim {
         .set1f('uWsp', p.fWsp)
         .set1f('uWpin', p.wmin)
         .set1f('uPinBreak', p.fPin)
+        .set1f('uWcap', p.wcap)
         .set1f('uGrain', p.fGrain)
         .set1f('uDecay', Math.exp(-dt / p.fTau))
         .set1f('uLin', dt * p.e0)

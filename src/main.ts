@@ -2,6 +2,10 @@ import './style.css';
 import { PALETTE_SETS } from './color/palettes';
 import { INK, pigmentFromColor, srgbToHex, swatchSrgb, type PigmentDef } from './color/pigments';
 import { toolCursor } from './ui/cursors';
+import { Dock, type DockItem } from './ui/dock';
+import { ICONS } from './ui/icons';
+import { WetBadge } from './ui/wetBadge';
+import { WetnessMeter } from './sim/wetness';
 import { SCENES } from './dev/scenes';
 import { createGL, showUnsupported, UnsupportedError } from './gl/context';
 import { FullscreenQuad } from './gl/framebuffer';
@@ -107,84 +111,93 @@ function main(): void {
       { wet, debug, wcap: sim.params.wcap },
     );
 
-  // Panel de herramientas (provisional en contenido; la UI definitiva llega en la Tarea 7).
-  // Secciones con título; `bar` es la sección en curso.
+  // Barra de iconos de vidrio: herramientas, acciones y grupos de opciones que se despliegan.
+  const dock = new Dock(panel);
   let bar: HTMLElement = panel;
-  const section = (title: string): void => {
-    const sec = document.createElement('section');
-    const h = document.createElement('h2');
-    h.textContent = title;
-    sec.appendChild(h);
-    panel.appendChild(sec);
-    bar = sec;
-  };
-  const title = document.createElement('h1');
-  title.textContent = 'Acuarela';
-  panel.appendChild(title);
-  section('Papel');
+  const pane = (item: DockItem): void => { bar = item.body!; };
+  // Hoja: tocar la hoja cierra cualquier tarjeta abierta (lo hace el Dock con pointerdown fuera).
 
-  const paperButtons = new Map<PaperKind, HTMLButtonElement>();
-  const selectPaper = (kind: PaperKind): void => {
-    paper.generate(kind);
-    for (const [k, b] of paperButtons) b.classList.toggle('on', k === kind);
-  };
-  (Object.keys(PAPER_PRESETS) as PaperKind[]).forEach((kind, i) => {
-    const b = document.createElement('button');
-    b.textContent = `${i + 1} · ${PAPER_PRESETS[kind].label}`;
-        b.addEventListener('click', () => selectPaper(kind));
-    bar.appendChild(b);
-    paperButtons.set(kind, b);
-  });
-
-  section('Herramienta');
-  const toolButtons = new Map<ToolKind, HTMLButtonElement>();
+  // Herramientas.
+  const toolItems = new Map<ToolKind, DockItem>();
   // El cursor depende de la herramienta y del color cargado (se asigna en la sección Color).
   let updateCursor = (): void => {};
   const selectTool = (tool: ToolKind): void => {
     brush.settings.tool = tool;
-    for (const [k, b] of toolButtons) b.classList.toggle('on', k === tool);
+    for (const [k, it] of toolItems) it.setActive(k === tool);
     updateCursor();
   };
-  ([
-    ['brush', 'B · Pincel', 'Agua y pigmento'],
-    ['pen', 'F · Pluma', 'Pluma fuente con tinta china: línea fina; en lo mojado se abre en plumas'],
-    ['drop', 'G · Gotero', 'Deja caer una gota del color elegido (o de agua): empuja el agua y salpica gotitas'],
-    ['fill', 'R · Relleno', 'Toca una zona cerrada por líneas o pintura y se llena con un lavado'],
-  ] as [ToolKind, string, string][]).forEach(([tool, label, tip]) => {
+  const brushItem = dock.item({ label: 'Pincel', key: 'B', icon: ICONS.brush, popover: 'Pincel', onClick: () => selectTool('brush') });
+  toolItems.set('brush', brushItem);
+  toolItems.set('pen', dock.item({ label: 'Pluma de tinta', key: 'F', icon: ICONS.pen, onClick: () => selectTool('pen') }));
+  toolItems.set('drop', dock.item({ label: 'Gotero', key: 'G', icon: ICONS.drop, onClick: () => selectTool('drop') }));
+  toolItems.set('fill', dock.item({ label: 'Relleno', key: 'R', icon: ICONS.fill, onClick: () => selectTool('fill') }));
+  selectTool('brush');
+
+  // Deslizador con etiqueta; `log` = escala logarítmica (para tasas). Devuelve un setter.
+  const slider = (label: string, title: string, min: number, max: number, value: number,
+    onChange: (v: number) => void, log = false): ((v: number) => void) => {
+    const wrap = document.createElement('label');
+    wrap.title = title;
+    wrap.className = 'slider';
+    wrap.textContent = label;
+    const input = document.createElement('input');
+    input.type = 'range';
+    const f = (v: number): number => (log ? Math.log(v) : v);
+    input.min = String(f(min));
+    input.max = String(f(max));
+    input.step = String((f(max) - f(min)) / 100);
+    input.value = String(f(value));
+    input.addEventListener('input', () => onChange(log ? Math.exp(Number(input.value)) : Number(input.value)));
+    wrap.appendChild(input);
+    bar.appendChild(wrap);
+    return (v) => { input.value = String(f(v)); };
+  };
+  const button = (label: string, tip: string, fn: () => void): HTMLButtonElement => {
     const b = document.createElement('button');
     b.textContent = label;
     b.title = tip;
-    b.addEventListener('click', () => selectTool(tool));
+    b.addEventListener('click', fn);
     bar.appendChild(b);
-    toolButtons.set(tool, b);
-  });
-  selectTool('brush');
-  section('Color');
+    return b;
+  };
 
-  // Color: 3 godetes (los canales de pigmento con física propia) que se llenan desde la paleta o con
-  // cualquier color. Un godete con pintura ya seca se libera solo (lo seco se hornea y no cambia);
-  // si los 3 tienen pintura húmeda de otros colores, hay que esperar o secar (S).
+  // Pincel: agua y carga de pigmento por separado. "Tocar" = escurrido y cargado (mojar y tocar).
+  pane(brushItem);
+  const setWater = slider('Agua', 'Agua que suelta el pincel (izquierda = escurrido)', 0.001, 0.06,
+    brush.settings.water, (v) => (brush.settings.water = v), true);
+  const setLoad = slider('Carga', 'Pigmento que suelta el pincel', 0.002, 0.05,
+    brush.settings.load, (v) => (brush.settings.load = v), true);
+  let touching = false;
+  const touchBtn = button('Tocar · T', 'Pincel escurrido y muy cargado: para tocar en mojado', () => setTouch((touching = !touching)));
+  const setTouch = (on: boolean): void => {
+    Object.assign(brush.settings, on ? BRUSH_PRESETS.touch : BRUSH_PRESETS.paint);
+    setWater(brush.settings.water);
+    setLoad(brush.settings.load);
+    touchBtn.classList.toggle('on', on);
+  };
+  setTouch(false);
+
+  dock.separator();
+
+  // Color: agua limpia o el color actual (el último elegido) y las paletas. Sin límite de colores húmedos.
   const hexOf = (def: PigmentDef): string => srgbToHex(swatchSrgb(def));
-  const colorMsg = document.createElement('p');
-  colorMsg.className = 'note';
+  const colorItem = dock.item({ label: 'Color', key: '4 / 5', icon: ICONS.color('#8fb8de'), popover: 'Color' });
+  pane(colorItem);
+  const current = document.createElement('div');
+  current.className = 'current';
+  bar.appendChild(current);
   const waterBtn = document.createElement('button');
-  waterBtn.className = 'swatch';
-  waterBtn.textContent = '4 · Agua';
+  waterBtn.className = 'swatch water';
+  waterBtn.textContent = 'Agua · 4';
   waterBtn.title = 'Pincel con agua limpia';
   waterBtn.addEventListener('click', () => selectPigment(-1));
-  bar.appendChild(waterBtn);
-
-  const slotRow = document.createElement('div');
-  slotRow.className = 'slots';
-  bar.appendChild(slotRow);
-  // Color actual del pincel (tecla 5): el último elegido en la paleta. Sin límite de colores húmedos.
   let lastColor = -1;
   const colorBtn = document.createElement('button');
   colorBtn.className = 'swatch';
   colorBtn.addEventListener('click', () => { if (lastColor >= 0) selectPigment(lastColor); });
-  slotRow.appendChild(colorBtn);
+  current.append(waterBtn, colorBtn);
 
-  // Paletas propuestas: cambian los colores de la cuadrícula (los godetes no cambian).
+  // Paletas propuestas: cambian los colores de la cuadrícula.
   const paletteSelect = document.createElement('select');
   paletteSelect.className = 'palette-select';
   paletteSelect.title = 'Paleta de colores propuesta';
@@ -232,31 +245,36 @@ function main(): void {
   picker.addEventListener('change', () => chooseColor(pigmentFromColor(picker.value, { name: picker.value })));
   custom.appendChild(picker);
   grid.appendChild(custom);
-  bar.appendChild(colorMsg);
   updateCursor = (): void => {
     const sel = brush.settings.pigment;
     canvas.style.cursor = toolCursor(brush.settings.tool, sel >= 0 ? hexOf(wc.colors[sel]) : null);
   };
 
+  let iconHex = '';
   const refreshColor = (): void => {
     const sel = brush.settings.pigment;
     waterBtn.classList.toggle('on', sel < 0);
     colorBtn.style.display = lastColor < 0 ? 'none' : '';
     if (lastColor >= 0) {
       const def = wc.colors[lastColor];
-      colorBtn.textContent = `5 · ${def.name}`;
+      colorBtn.textContent = `${def.name} · 5`;
       colorBtn.style.setProperty('--c', hexOf(def));
       colorBtn.classList.toggle('on', lastColor === sel);
     }
     const selId = sel >= 0 ? wc.colors[sel].id : '';
     for (const [id, b] of paletteButtons) b.classList.toggle('on', id === selId);
     custom.classList.toggle('on', selId.startsWith('custom-'));
+    // El icono de Color muestra el color cargado (azul claro = agua limpia).
+    const hex = sel >= 0 ? hexOf(wc.colors[sel]) : '#8fb8de';
+    if (hex !== iconHex) {
+      iconHex = hex;
+      colorItem.setIcon(ICONS.color(hex));
+    }
     updateCursor();
   };
   const selectPigment = (index: number): void => {
     brush.settings.pigment = index;
     if (index >= 0) lastColor = index;
-    colorMsg.textContent = '';
     refreshColor();
   };
   const chooseColor = (def: PigmentDef): void => {
@@ -264,54 +282,46 @@ function main(): void {
   };
   showPalette(PALETTE_SETS[0].id);
 
-  // Deslizador con etiqueta; `log` = escala logarítmica (para tasas). Devuelve un setter.
-  const slider = (label: string, title: string, min: number, max: number, value: number,
-    onChange: (v: number) => void, log = false): ((v: number) => void) => {
-    const wrap = document.createElement('label');
-    wrap.title = title;
-    wrap.className = 'slider';
-    wrap.textContent = label;
-    const input = document.createElement('input');
-    input.type = 'range';
-    const f = (v: number): number => (log ? Math.log(v) : v);
-    input.min = String(f(min));
-    input.max = String(f(max));
-    input.step = String((f(max) - f(min)) / 100);
-    input.value = String(f(value));
-    input.addEventListener('input', () => onChange(log ? Math.exp(Number(input.value)) : Number(input.value)));
-    wrap.appendChild(input);
-    bar.appendChild(wrap);
-    return (v) => { input.value = String(f(v)); };
+  // Papel: tipo, rugosidad y grano. El papel se regenera al soltar el deslizador (es costoso).
+  const paperItem = dock.item({ label: 'Papel', key: '1-3', icon: ICONS.paper, popover: 'Papel' });
+  pane(paperItem);
+  const paperButtons = new Map<PaperKind, HTMLButtonElement>();
+  const selectPaper = (kind: PaperKind): void => {
+    paper.generate(kind);
+    for (const [k, b] of paperButtons) b.classList.toggle('on', k === kind);
   };
-  section('Pincel');
-  // Pincel: agua y carga de pigmento por separado. "Tocar" = escurrido y cargado (mojar y tocar).
-  const setWater = slider('Agua', 'Agua que suelta el pincel (izquierda = escurrido)', 0.001, 0.06,
-    brush.settings.water, (v) => (brush.settings.water = v), true);
-  const setLoad = slider('Carga', 'Pigmento que suelta el pincel', 0.002, 0.05,
-    brush.settings.load, (v) => (brush.settings.load = v), true);
-  const touchBtn = document.createElement('button');
-    const setTouch = (on: boolean): void => {
-    Object.assign(brush.settings, on ? BRUSH_PRESETS.touch : BRUSH_PRESETS.paint);
-    setWater(brush.settings.water);
-    setLoad(brush.settings.load);
-    touchBtn.textContent = 'T · Tocar';
-    touchBtn.classList.toggle('on', on);
+  const paperRow = document.createElement('div');
+  paperRow.className = 'row';
+  bar.appendChild(paperRow);
+  (Object.keys(PAPER_PRESETS) as PaperKind[]).forEach((kind, i) => {
+    const b = document.createElement('button');
+    b.textContent = `${PAPER_PRESETS[kind].label} · ${i + 1}`;
+    b.addEventListener('click', () => selectPaper(kind));
+    paperRow.appendChild(b);
+    paperButtons.set(kind, b);
+  });
+  let regen = 0;
+  const regenPaper = (): void => {
+    clearTimeout(regen);
+    regen = window.setTimeout(() => paper.generate(paper.kind), 120);
   };
-  let touching = false;
-  touchBtn.addEventListener('click', () => setTouch((touching = !touching)));
-  setTouch(false);
-  bar.appendChild(touchBtn);
-  section('Agua');
-  // Flujo: 0 = física calibrada (quieta), 1 = agua viva. La app arranca en un punto intermedio.
+  slider('Rugosidad', 'Profundidad del relieve del papel: bordes más dentados y más granulación',
+    0.3, 2.5, paper.roughness, (v) => { paper.roughness = v; regenPaper(); });
+  slider('Grano', 'Tamaño del grano del papel', 0.5, 2.5, paper.grain,
+    (v) => { paper.grain = v; regenPaper(); });
+
+  // Agua: flujo (0 = física calibrada, quieta; 1 = agua viva). La app arranca en un punto intermedio.
+  pane(dock.item({ label: 'Agua', icon: ICONS.water, popover: 'Agua' }));
   sim.params.flow = APP_FLOW;
   slider('Flujo', 'Cuánto se mueve el agua: izquierda = tranquila, derecha = remolinos y arrastre del pincel',
     0, 1, sim.params.flow, (v) => (sim.params.flow = v));
-  section('Secado');
-  // La hoja no se seca sola: queda mojada hasta «Secar ya», salvo que se active el secado natural.
+
+  // Secado: la hoja no se seca sola; queda mojada hasta «Secar ya», salvo con el secado natural.
+  pane(dock.item({ label: 'Secado', key: 'S', icon: ICONS.dry, popover: 'Secado' }));
   let dryRate = APP_DRY_RATE;
   let natural = false;
   sim.params.dryRate = 0;
-  const naturalBtn = document.createElement('button');
+  const naturalBtn = button('', '', () => setNatural(!natural));
   const setNatural = (on: boolean): void => {
     natural = on;
     sim.params.dryRate = on ? dryRate : 0;
@@ -319,36 +329,13 @@ function main(): void {
     naturalBtn.title = on ? 'El agua se evapora sola a la velocidad elegida' : 'Todo queda mojado hasta pulsar «Secar ya»';
     naturalBtn.classList.toggle('on', on);
   };
-  naturalBtn.addEventListener('click', () => setNatural(!natural));
   setNatural(false);
-  bar.appendChild(naturalBtn);
   slider('Velocidad', 'Velocidad del secado natural: izquierda = lo más lento (hoja mojada una vez: ~4 min), derecha = rápido (~2 s)',
     0.01, 1.2, dryRate, (v) => { dryRate = v; if (natural) sim.params.dryRate = v; }, true);
-  const dryBtn = document.createElement('button');
-  dryBtn.textContent = 'S · Secar ya';
-    dryBtn.addEventListener('click', () => sim.dryNow());
-  bar.appendChild(dryBtn);
-  // El papel se regenera al soltar el deslizador (regenerar en cada movimiento es costoso).
-  let regen = 0;
-  const regenPaper = (): void => {
-    clearTimeout(regen);
-    regen = window.setTimeout(() => paper.generate(paper.kind), 120);
-  };
-  section('Textura del papel');
-  slider('Rugosidad', 'Profundidad del relieve del papel: bordes más dentados y más granulación',
-    0.3, 2.5, paper.roughness, (v) => { paper.roughness = v; regenPaper(); });
-  slider('Grano', 'Tamaño del grano del papel', 0.5, 2.5, paper.grain,
-    (v) => { paper.grain = v; regenPaper(); });
+  button('Secar ya · S', 'Seca toda la hoja en unos segundos', () => sim.dryNow());
 
-  // Acciones sobre la hoja entera.
-  section('Hoja');
-  const action = (label: string, tip: string, fn: () => void): void => {
-    const b = document.createElement('button');
-    b.textContent = label;
-    b.title = tip;
-    b.addEventListener('click', fn);
-    bar.appendChild(b);
-  };
+  dock.separator();
+
   /**
    * Descarga la hoja como PNG, sin brillo ni oscurecido de humedad (como quedará seca) y al doble de
    * la resolución de la simulación. Se redibuja a ese tamaño, se copia el búfer y se restaura.
@@ -368,17 +355,27 @@ function main(): void {
     }, 'image/png');
     fitSheet(canvas, desk);
   };
-  action('M · Mojar la hoja', 'Moja toda la hoja con agua limpia, como una brocha ancha', () => wc.wetAll());
-  action('C · Limpiar', 'Hoja nueva: borra agua y pigmento', clearSheet);
-  action('P · Descargar PNG', 'Descarga la hoja como imagen (sin brillo de humedad)', download);
-
+  dock.item({ label: 'Mojar la hoja', key: 'M', icon: ICONS.wet, onClick: () => wc.wetAll() });
+  dock.item({ label: 'Hoja nueva', key: 'C', icon: ICONS.clear, onClick: clearSheet });
+  dock.item({ label: 'Descargar PNG', key: 'P', icon: ICONS.download, onClick: download });
+  pane(dock.item({ label: 'Ayuda', icon: ICONS.help, popover: 'Atajos' }));
   const hint = document.createElement('p');
   hint.className = 'hint';
   hint.innerHTML =
     'Moja con <b>Agua</b> y toca con un pigmento en modo <b>Tocar</b>.<br>' +
-    '<kbd>B</kbd> pincel · <kbd>F</kbd> pluma · <kbd>G</kbd> gotero · <kbd>R</kbd> relleno · <kbd>M</kbd> mojar la hoja · <kbd>C</kbd> limpiar · <kbd>P</kbd> descargar · <kbd>S</kbd> secar · <kbd>W</kbd> humedad · <kbd>D</kbd> depurar · <kbd>espacio</kbd> pausa';
-  panel.appendChild(hint);
+    '<kbd>B</kbd> pincel · <kbd>F</kbd> pluma · <kbd>G</kbd> gotero · <kbd>R</kbd> relleno<br>' +
+    '<kbd>4</kbd> agua · <kbd>5</kbd> color · <kbd>T</kbd> tocar · <kbd>1-3</kbd> papel<br>' +
+    '<kbd>M</kbd> mojar la hoja · <kbd>S</kbd> secar · <kbd>C</kbd> hoja nueva · <kbd>P</kbd> descargar<br>' +
+    '<kbd>W</kbd> ver humedad · <kbd>D</kbd> depurar · <kbd>espacio</kbd> pausa';
+  bar.appendChild(hint);
+
+  // Indicador de humedad de la hoja (esquina superior derecha de la mesa).
+  const meter = new WetnessMeter(gl, quad);
+  const wetBadge = new WetBadge(desk);
   window.addEventListener('resize', () => fitSheet(canvas, desk));
+  // ?pop=Color: abre esa tarjeta al arrancar (capturas sin ratón).
+  const popAt = params.get('pop');
+  if (popAt) setTimeout(() => (panel.querySelector(`[aria-label="${popAt}"]`) as HTMLButtonElement | null)?.click(), 50);
   selectPaper(paper.kind);
   selectPigment(params.has('demo') ? 0 : -1);
 
@@ -428,7 +425,7 @@ function main(): void {
       const pre = document.createElement('pre');
       pre.id = 'result';
       try {
-        const { runTests, runDiag, runPigmentTests, runEdgeTests, runColorTests, runWetAllTest } = await import('./dev/tests');
+        const { runTests, runDiag, runPigmentTests, runEdgeTests, runColorTests, runWetAllTest, runSpreadTest } = await import('./dev/tests');
         const mode = params.get('test');
         const result =
           mode === 'diag'
@@ -441,6 +438,8 @@ function main(): void {
                   ? runColorTests(api)
                   : mode === 'wetall'
                     ? runWetAllTest(api)
+                  : mode === 'spread'
+                    ? runSpreadTest(api)
                   : runTests(api);
         pre.textContent = JSON.stringify(result);
       } catch (e) {
@@ -478,11 +477,13 @@ function main(): void {
 
   // Bucle: paso fijo con `substeps` sub-pasos por frame. Si un frame se alarga, la
   // simulación se ralentiza en vez de acumular pasos y explotar.
+  let frames = 0;
   const frame = (): void => {
     brush.flush();
     fill.update();
     if (!paused) wc.step();
     render();
+    if (frames++ % 20 === 0) wetBadge.update(meter.measure(sim.state.read, sim.params.wmin, sim.params.wcap));
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

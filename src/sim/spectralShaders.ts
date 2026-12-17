@@ -71,7 +71,7 @@ void main() {
 export const SP_ADV_FRAG = HEADER + OUT4 + READ_G + CONTACT_GLSL + /* glsl */ `
 uniform sampler2D uState;
 uniform sampler2D uPaper;
-uniform float uVmax, uKGran, uGranFine, uKSpread, uSpreadGrain, uGamSat, uDiff, uDiffGum;
+uniform float uVmax, uKGran, uGranFine, uKSpread, uSpreadGrain, uGamSat, uDiff, uDiffGum, uDiffDepth;
 
 vec4 W(ivec2 p) { return texelFetch(uState, clG(p), 0); }
 float HG(ivec2 p) { vec4 q = texelFetch(uPaper, clG(p), 0); return mix(q.b, q.r, uGranFine); }
@@ -100,13 +100,16 @@ void face(vec4 a, vec4 b, ivec2 pa, ivec2 pb, float va, float vb, bool border,
     float vk = clamp(v0 + vMar + uKGran * rho * (hga - hgb) * thin, -uVmax, uVmax);
     float vg = clamp(v0 + vMar, -uVmax, uVmax);
     float dmin = min(wa, wb);
+    // Más agua, más difusión: el pigmento viaja más lejos en una hoja muy mojada (tope 0.05 por cara).
+    float kd = 1.0 + uDiffDepth * clamp((dmin - 0.02) / 0.1, 0.0, 1.0);
+    float dif = min(uDiff * kd, 0.05), difG = min(uDiffGum * kd, 0.04);
     // Marea capilar hacia el borde solo en agua fina (al evaporarse); en una gota gruesa no.
     float e = uFilm > 0.5 ? clamp(uTide * (wa - wb), -0.04, 0.04) * (1.0 - smoothstep(0.04, 0.08, max(wa, wb))) : 0.0;
     bool up = vk >= 0.0, upe = e > 0.0;
-    F0 = vk * (up ? a0 : b0) + uDiff * dmin * (a0 / wa - b0 / wb) + e * (upe ? a0 : b0);
-    F1 = vk * (up ? a1 : b1) + uDiff * dmin * (a1 / wa - b1 / wb) + e * (upe ? a1 : b1);
-    F2 = vk * (up ? a2 : b2) + uDiff * dmin * (a2 / wa - b2 / wb) + e * (upe ? a2 : b2);
-    float fg = vg * (vg > 0.0 ? a3.x : b3.x) + uDiffGum * dmin * (a3.x / wa - b3.x / wb) + e * (upe ? a3.x : b3.x);
+    F0 = vk * (up ? a0 : b0) + dif * dmin * (a0 / wa - b0 / wb) + e * (upe ? a0 : b0);
+    F1 = vk * (up ? a1 : b1) + dif * dmin * (a1 / wa - b1 / wb) + e * (upe ? a1 : b1);
+    F2 = vk * (up ? a2 : b2) + dif * dmin * (a2 / wa - b2 / wb) + e * (upe ? a2 : b2);
+    float fg = vg * (vg > 0.0 ? a3.x : b3.x) + difG * dmin * (a3.x / wa - b3.x / wb) + e * (upe ? a3.x : b3.x);
     F3 = vec4(fg, 0.0, 0.0, 0.0);
     F0 *= gate; F1 *= gate; F2 *= gate; F3 *= gate;
     return;

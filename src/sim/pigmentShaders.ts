@@ -68,7 +68,7 @@ uniform sampler2D uState;  // tras la pasada de velocidad
 uniform sampler2D uPaper;
 uniform float uVmax, uKGran, uGranFine, uKSpread, uSpreadGrain, uGamSat;
 uniform vec3 uDiff, uRho;
-uniform float uDiffGum;
+uniform float uDiffGum, uDiffDepth;
 
 ivec2 cl(ivec2 p) { return clamp(p, ivec2(0), textureSize(uSrc, 0) - 1); }
 vec4 G(ivec2 p) { return texelFetch(uSrc, cl(p), 0); } // rgb pigmento, a goma
@@ -109,8 +109,10 @@ vec4 faceFlux(vec4 a, vec4 b, vec4 ga, vec4 gb, float va, float vb, float ha, fl
     vec3 vk = clamp(vec3(v0 + vMar) + uKGran * uRho * (hga - hgb) * thin, -uVmax, uVmax);
     float vg = clamp(v0 + vMar, -uVmax, uVmax);
     float dmin = min(a.r, b.r);
-    vec3 fp = vk * mix(gb.rgb, ga.rgb, step(0.0, vk)) + uDiff * dmin * (ga.rgb / a.r - gb.rgb / b.r);
-    float fg = vg * (vg > 0.0 ? ga.a : gb.a) + uDiffGum * dmin * (ga.a / a.r - gb.a / b.r);
+    // Más agua, más difusión: el pigmento viaja más lejos en una hoja muy mojada.
+    float kd = 1.0 + uDiffDepth * clamp((dmin - 0.02) / 0.1, 0.0, 1.0);
+    vec3 fp = vk * mix(gb.rgb, ga.rgb, step(0.0, vk)) + min(uDiff * kd, vec3(0.05)) * dmin * (ga.rgb / a.r - gb.rgb / b.r);
+    float fg = vg * (vg > 0.0 ? ga.a : gb.a) + min(uDiffGum * kd, 0.04) * dmin * (ga.a / a.r - gb.a / b.r);
     if (uFilm < 0.5) return vec4(fp, fg);
     // Línea de marea: el agua acude a reponer lo que se evapora en la orilla, más fina, y arrastra
     // pigmento hacia el lado más seco; donde la movilidad se apaga, queda varado.

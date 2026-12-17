@@ -110,7 +110,7 @@ void main() {
  * finas terminan de secarse). s = humedad del papel: recuerda dónde hubo agua y se va secando.
  */
 export const F_WATER_FRAG = HEADER + /* glsl */ `
-uniform float uK, uAdv, uSpread, uGrain, uDecay, uLin, uWcut, uSDecay, uSCap, uWsp, uWpin, uPinBreak;
+uniform float uK, uAdv, uSpread, uGrain, uDecay, uLin, uWcut, uSDecay, uSCap, uWsp, uWpin, uPinBreak, uWcap;
 // Línea de contacto anclada: entre una celda mojada y una seca la cara solo se abre si la más mojada
 // supera uPinBreak (el ángulo de contacto se rompe). Así una gota o un trazo en seco conservan su borde.
 float open2(float a, float b) { return (min(a, b) >= uWpin || max(a, b) >= uPinBreak) ? 1.0 : 0.0; }
@@ -119,7 +119,8 @@ void main() {
   vec2 sz = vec2(textureSize(uSrc, 0));
   vec4 c = S(p);
   // La cúpula de una gota no se deja arrastrar por los remolinos (la tensión superficial la mantiene).
-  float dome = smoothstep(uPinBreak, 1.8 * uPinBreak, c.r);
+  // Solo las gotas pasan de wcap: ni el pincel ni «Mojar la hoja» llegan ahí.
+  float dome = smoothstep(uWcap, 1.3 * uWcap, c.r);
   vec2 xy = gl_FragCoord.xy - uAdv * uK * c.gb * (1.0 - dome);
   float w = texture(uSrc, xy / sz).r;
   float n1 = texture(uSrc, (xy + vec2(1.6, 0.0)) / sz).r, n2 = texture(uSrc, (xy - vec2(1.6, 0.0)) / sz).r;
@@ -135,7 +136,7 @@ void main() {
   float sp = uSpread * min(wm * wm, 1.0) * clamp(1.0 + uGrain * (1.0 - 2.0 * h), 0.2, 2.0);
   // La cúpula de una gota (agua más gruesa que uPinBreak) conserva su forma: la tensión superficial
   // la sostiene; solo se nivela la parte fina, que se une a la película de alrededor.
-  sp *= 1.0 - smoothstep(uPinBreak, 1.8 * uPinBreak, min(w, n));
+  sp *= 1.0 - smoothstep(uWcap, 1.3 * uWcap, min(w, n));
   w += sp * flow;
   w = max(w * uDecay - uLin, 0.0);
   if (w < uWcut) w = 0.0;
