@@ -1,0 +1,30 @@
+# Acuarela wet-on-wet
+
+Simulador de acuarela en el navegador (WebGL2 + TypeScript + Vite). El agua, el pigmento y el papel se simulan en la GPU: el color se abre dentro de lo mojado, deja borde oscuro al secarse, granula en los valles del papel y se mezcla como pigmento real (Kubelka-Munk espectral, 8 bandas).
+
+## Qué se puede hacer
+
+- **Pincel** (B) con agua y carga de pigmento por separado, y modo **Tocar** (T) para dejar caer color en zonas mojadas.
+- **Pluma fuente** (F) con tinta china: línea nítida en seco, se abre en lo mojado.
+- **Relleno** (R): toca una zona cerrada y se llena con un lavado.
+- **Mojar la hoja** (M), **secar ya** (S), **limpiar** (C) y **descargar PNG** (P).
+- Controles de flujo del agua, velocidad de secado, tipo, rugosidad y grano del papel.
+
+## Desarrollo
+
+Requiere Node.js 22.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # pruebas unitarias (color, estadísticas)
+npm run build    # sitio estático en dist/
+```
+
+Cada push a `main` se publica en GitHub Pages con `.github/workflows/deploy.yml`.
+
+Modos de depuración por URL: `?demo=touch|ink|wetinwet|bloom|…`, `?test=pigment|edges`, `?res=384`, `?o=param:valor`.
+
+## Créditos
+
+Algunas ideas de interacción (pincel que arrastra el agua, relleno con frente que avanza, mojar la hoja, presentación de la hoja sobre la mesa) se inspiran en [watercolor-playground](https://github.com/msurguy/watercolor-playground) de Maksim Surguy (MIT). La física, el color y el código de este proyecto son propios.

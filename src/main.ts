@@ -1,0 +1,371 @@
+import './style.css';
+import { INK, PIGMENTS, swatchSrgb } from './color/pigments';
+import { SCENES } from './dev/scenes';
+import { createGL, showUnsupported, UnsupportedError } from './gl/context';
+import { FullscreenQuad } from './gl/framebuffer';
+import { Paper } from './paper/paper';
+import { PAPER_PRESETS, type PaperKind } from './paper/presets';
+import { PaperView } from './render/paperView';
+import { Watercolor } from './sim/watercolor';
+import { FillTool } from './tools/fill';
+import { BRUSH_PRESETS, WaterBrush, type ToolKind } from './tools/waterBrush';
+
+const DEFAULT_GRID_LONG_SIDE = 512;
+/** Proporción de la hoja (ancho / alto): 3:4 vertical. No depende de la ventana. */
+const SHEET_ASPECT = 3 / 4;
+/** Margen mínimo de mesa alrededor de la hoja (px CSS). */
+const DESK_MARGIN = 40;
+/** Flujo con el que arranca la app (las pruebas usan 0, la física calibrada). */
+const APP_FLOW = 0.6;
+/** La imagen descargada mide este múltiplo de la rejilla de simulación (512 de alto → 1024). */
+const EXPORT_SCALE = 2;
+
+/**
+ * Ajusta el lienzo (= la hoja) al hueco de la mesa conservando la proporción. El búfer de dibujo
+ * sigue a los píxeles de pantalla (con devicePixelRatio); la rejilla física no cambia.
+ */
+function fitSheet(canvas: HTMLCanvasElement, desk: HTMLElement): void {
+  const availW = Math.max(desk.clientWidth - 2 * DESK_MARGIN, 100);
+  const availH = Math.max(desk.clientHeight - 2 * DESK_MARGIN, 100);
+  const h = Math.min(availH, availW / SHEET_ASPECT);
+  const w = h * SHEET_ASPECT;
+  canvas.style.width = `${Math.round(w)}px`;
+  canvas.style.height = `${Math.round(h)}px`;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+}
+
+function main(): void {
+  const canvas = document.getElementById('canvas') as HTMLCanvasElement;
+  const desk = document.getElementById('desk') as HTMLElement;
+  const panel = document.getElementById('panel') as HTMLElement;
+  fitSheet(canvas, desk);
+
+  const params = new URLSearchParams(location.search);
+  let ctx;
+  try {
+    ctx = createGL(canvas, { simulateMissingFloat: params.has('noext') });
+  } catch (e) {
+    if (e instanceof UnsupportedError) {
+      showUnsupported(e.message);
+      return;
+    }
+    throw e;
+  }
+  const { gl, caps } = ctx;
+  console.info('[gl] capacidades', caps);
+
+  // Rejilla con la proporción de la hoja; el lado largo (alto) mide `res` (512 por defecto).
+  const gh = Number(params.get('res')) || DEFAULT_GRID_LONG_SIDE;
+  const gw = Math.round(gh * SHEET_ASPECT);
+
+  const quad = new FullscreenQuad(gl);
+  const paper = new Paper(gl, quad, gw, gh);
+  const wc = new Watercolor(gl, quad, paper, { pigmentFormat: caps.floatRenderable ? 'float' : 'half' });
+  const sim = wc.water;
+  const view = new PaperView(gl, quad);
+  const brush = new WaterBrush(canvas, wc);
+  const fill = new FillTool(gl, wc);
+  // Relleno con el agua del pincel y una carga mayor (un solo paso por celda, frente a las varias
+  // pasadas de un trazo); sin pigmento elegido, rellena con agua limpia.
+  brush.onTap = (x, y) => fill.start(x, y, brush.settings.water, brush.settings.pigment, brush.settings.load * 4);
+  const layers = () => ({
+    g: wc.pigments.G.read, d: wc.pigments.D.read, defs: wc.pigments.defs,
+    ink: { g: wc.ink.G.read, d: wc.ink.D.read, def: INK },
+  });
+  const clearSheet = (): void => {
+    fill.cancel();
+    wc.clear();
+  };
+
+  // ?paper=rough&rough=1.5&grain=2: tipo de papel, rugosidad y tamaño de grano iniciales.
+  const initial = params.get('paper');
+  if (params.has('rough')) paper.roughness = Number(params.get('rough')) || 1;
+  if (params.has('grain')) paper.grain = Number(params.get('grain')) || 1;
+  paper.generate(initial && initial in PAPER_PRESETS ? (initial as PaperKind) : paper.kind);
+
+  let debug = params.has('debug');
+  let wet = 1;
+  let paused = false;
+  const render = (): void =>
+    view.draw(
+      paper,
+      sim.state.read,
+      layers(),
+      { wet, debug, wcap: sim.params.wcap },
+    );
+
+  // Panel de herramientas (provisional en contenido; la UI definitiva llega en la Tarea 7).
+  // Secciones con título; `bar` es la sección en curso.
+  let bar: HTMLElement = panel;
+  const section = (title: string): void => {
+    const sec = document.createElement('section');
+    const h = document.createElement('h2');
+    h.textContent = title;
+    sec.appendChild(h);
+    panel.appendChild(sec);
+    bar = sec;
+  };
+  const title = document.createElement('h1');
+  title.textContent = 'Acuarela';
+  panel.appendChild(title);
+  section('Papel');
+
+  const paperButtons = new Map<PaperKind, HTMLButtonElement>();
+  const selectPaper = (kind: PaperKind): void => {
+    paper.generate(kind);
+    for (const [k, b] of paperButtons) b.classList.toggle('on', k === kind);
+  };
+  (Object.keys(PAPER_PRESETS) as PaperKind[]).forEach((kind, i) => {
+    const b = document.createElement('button');
+    b.textContent = `${i + 1} · ${PAPER_PRESETS[kind].label}`;
+        b.addEventListener('click', () => selectPaper(kind));
+    bar.appendChild(b);
+    paperButtons.set(kind, b);
+  });
+
+  section('Herramienta');
+  const toolButtons = new Map<ToolKind, HTMLButtonElement>();
+  const selectTool = (tool: ToolKind): void => {
+    brush.settings.tool = tool;
+    for (const [k, b] of toolButtons) b.classList.toggle('on', k === tool);
+    canvas.style.cursor = tool === 'fill' ? 'cell' : 'crosshair';
+  };
+  ([
+    ['brush', 'B · Pincel', 'Agua y pigmento'],
+    ['pen', 'F · Pluma', 'Pluma fuente con tinta china: línea fina; en lo mojado se abre en plumas'],
+    ['fill', 'R · Relleno', 'Toca una zona cerrada por líneas o pintura y se llena con un lavado'],
+  ] as [ToolKind, string, string][]).forEach(([tool, label, tip]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.title = tip;
+    b.addEventListener('click', () => selectTool(tool));
+    bar.appendChild(b);
+    toolButtons.set(tool, b);
+  });
+  selectTool('brush');
+  section('Color');
+
+  const pigButtons: HTMLButtonElement[] = [];
+  const selectPigment = (index: number): void => {
+    brush.settings.pigment = index;
+    pigButtons.forEach((b, i) => {
+      b.classList.toggle('on', i - 1 === index);
+    });
+  };
+  ['Agua', ...PIGMENTS.map((p) => p.name)].forEach((label, i) => {
+    const b = document.createElement('button');
+    b.className = 'swatch';
+    if (i > 0) {
+      const [r, g, bl] = swatchSrgb(PIGMENTS[i - 1]).map((v) => Math.round(v * 255));
+      b.style.setProperty('--c', `rgb(${r},${g},${bl})`);
+    }
+    b.textContent = `${i + 4} · ${label}`;
+    b.addEventListener('click', () => selectPigment(i - 1));
+    bar.appendChild(b);
+    pigButtons.push(b);
+  });
+
+  // Deslizador con etiqueta; `log` = escala logarítmica (para tasas). Devuelve un setter.
+  const slider = (label: string, title: string, min: number, max: number, value: number,
+    onChange: (v: number) => void, log = false): ((v: number) => void) => {
+    const wrap = document.createElement('label');
+    wrap.title = title;
+    wrap.className = 'slider';
+    wrap.textContent = label;
+    const input = document.createElement('input');
+    input.type = 'range';
+    const f = (v: number): number => (log ? Math.log(v) : v);
+    input.min = String(f(min));
+    input.max = String(f(max));
+    input.step = String((f(max) - f(min)) / 100);
+    input.value = String(f(value));
+    input.addEventListener('input', () => onChange(log ? Math.exp(Number(input.value)) : Number(input.value)));
+    wrap.appendChild(input);
+    bar.appendChild(wrap);
+    return (v) => { input.value = String(f(v)); };
+  };
+  section('Pincel');
+  // Pincel: agua y carga de pigmento por separado. "Tocar" = escurrido y cargado (mojar y tocar).
+  const setWater = slider('Agua', 'Agua que suelta el pincel (izquierda = escurrido)', 0.001, 0.06,
+    brush.settings.water, (v) => (brush.settings.water = v), true);
+  const setLoad = slider('Carga', 'Pigmento que suelta el pincel', 0.002, 0.05,
+    brush.settings.load, (v) => (brush.settings.load = v), true);
+  const touchBtn = document.createElement('button');
+    const setTouch = (on: boolean): void => {
+    Object.assign(brush.settings, on ? BRUSH_PRESETS.touch : BRUSH_PRESETS.paint);
+    setWater(brush.settings.water);
+    setLoad(brush.settings.load);
+    touchBtn.textContent = 'T · Tocar';
+    touchBtn.classList.toggle('on', on);
+  };
+  let touching = false;
+  touchBtn.addEventListener('click', () => setTouch((touching = !touching)));
+  setTouch(false);
+  bar.appendChild(touchBtn);
+  section('Agua');
+  // Flujo: 0 = física calibrada (quieta), 1 = agua viva. La app arranca en un punto intermedio.
+  sim.params.flow = APP_FLOW;
+  slider('Flujo', 'Cuánto se mueve el agua: izquierda = tranquila, derecha = remolinos y arrastre del pincel',
+    0, 1, sim.params.flow, (v) => (sim.params.flow = v));
+  section('Secado');
+  slider('Velocidad', 'Velocidad de secado: izquierda = ventana de mojado larga (~3 min), derecha = rápido (~8 s)',
+    0.05, 1.2, sim.params.dryRate, (v) => (sim.params.dryRate = v), true);
+  const dryBtn = document.createElement('button');
+  dryBtn.textContent = 'S · Secar ya';
+    dryBtn.addEventListener('click', () => sim.dryNow());
+  bar.appendChild(dryBtn);
+  // El papel se regenera al soltar el deslizador (regenerar en cada movimiento es costoso).
+  let regen = 0;
+  const regenPaper = (): void => {
+    clearTimeout(regen);
+    regen = window.setTimeout(() => paper.generate(paper.kind), 120);
+  };
+  section('Textura del papel');
+  slider('Rugosidad', 'Profundidad del relieve del papel: bordes más dentados y más granulación',
+    0.3, 2.5, paper.roughness, (v) => { paper.roughness = v; regenPaper(); });
+  slider('Grano', 'Tamaño del grano del papel', 0.5, 2.5, paper.grain,
+    (v) => { paper.grain = v; regenPaper(); });
+
+  // Acciones sobre la hoja entera.
+  section('Hoja');
+  const action = (label: string, tip: string, fn: () => void): void => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.title = tip;
+    b.addEventListener('click', fn);
+    bar.appendChild(b);
+  };
+  /**
+   * Descarga la hoja como PNG, sin brillo ni oscurecido de humedad (como quedará seca) y al doble de
+   * la resolución de la simulación. Se redibuja a ese tamaño, se copia el búfer y se restaura.
+   */
+  const download = (): void => {
+    canvas.width = gw * EXPORT_SCALE;
+    canvas.height = gh * EXPORT_SCALE;
+    view.draw(paper, sim.state.read, layers(),
+      { wet: 0, debug: false, wcap: sim.params.wcap });
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `acuarela-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }, 'image/png');
+    fitSheet(canvas, desk);
+  };
+  action('M · Mojar la hoja', 'Moja toda la hoja con agua limpia, como una brocha ancha', () => wc.wetAll());
+  action('C · Limpiar', 'Hoja nueva: borra agua y pigmento', clearSheet);
+  action('P · Descargar PNG', 'Descarga la hoja como imagen (sin brillo de humedad)', download);
+
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  hint.innerHTML =
+    'Moja con <b>Agua</b> y toca con un pigmento en modo <b>Tocar</b>.<br>' +
+    '<kbd>B</kbd> pincel · <kbd>F</kbd> pluma · <kbd>R</kbd> relleno · <kbd>M</kbd> mojar la hoja · <kbd>C</kbd> limpiar · <kbd>P</kbd> descargar · <kbd>S</kbd> secar · <kbd>W</kbd> humedad · <kbd>D</kbd> depurar · <kbd>espacio</kbd> pausa';
+  panel.appendChild(hint);
+  window.addEventListener('resize', () => fitSheet(canvas, desk));
+  selectPaper(paper.kind);
+  selectPigment(params.has('demo') ? 0 : -1);
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (e.key === '1' || e.key === '2' || e.key === '3') {
+      selectPaper((Object.keys(PAPER_PRESETS) as PaperKind[])[Number(e.key) - 1]);
+    }
+    const n = Number(e.key); // 4 = agua, 5.. = pigmentos
+    if (/^[4-9]$/.test(e.key) && n - 5 < PIGMENTS.length) selectPigment(n - 5);
+    if (k === 'c') clearSheet();
+    if (k === 'b') selectTool('brush');
+    if (k === 'f') selectTool('pen');
+    if (k === 'r') selectTool('fill');
+    if (k === 's') sim.dryNow();
+    if (k === 'm') wc.wetAll();
+    if (k === 'p') download();
+    if (k === 't') setTouch((touching = !touching));
+    if (k === 'd') debug = !debug;
+    if (k === 'w') wet = wet > 0 ? 0 : 1;
+    if (e.key === ' ') {
+      paused = !paused;
+      e.preventDefault();
+    }
+  });
+
+  // Ajuste de parámetros desde la URL para experimentar: ?o=kcap:0.4,e1:3,kEdge:2
+  // (el nombre se busca primero en los parámetros del agua y luego en los del pigmento).
+  const overrides = params.get('o');
+  if (overrides) {
+    for (const pair of overrides.split(',')) {
+      const [name, raw] = pair.split(':');
+      const value = Number(raw);
+      if (name in sim.params) (sim.params as unknown as Record<string, number>)[name] = value;
+      else if (name in wc.pigments.params) (wc.pigments.params as unknown as Record<string, number>)[name] = value;
+      else console.warn(`[o] parámetro desconocido: ${name}`);
+    }
+  }
+
+  const api = { gl, caps, quad, paper, sim, wc, view, brush };
+  (window as unknown as Record<string, unknown>).__acuarela = api;
+
+  // Modo prueba: ?test ejecuta las verificaciones y vuelca el JSON en #result.
+  if (params.has('test')) {
+    setTimeout(async () => {
+      const pre = document.createElement('pre');
+      pre.id = 'result';
+      try {
+        const { runTests, runDiag, runPigmentTests, runEdgeTests } = await import('./dev/tests');
+        const mode = params.get('test');
+        const result =
+          mode === 'diag'
+            ? runDiag(api)
+            : mode === 'pigment'
+              ? runPigmentTests(api)
+              : mode === 'edges'
+                ? runEdgeTests(api)
+                : runTests(api);
+        pre.textContent = JSON.stringify(result);
+      } catch (e) {
+        pre.textContent = `ERROR: ${e instanceof Error ? e.stack : String(e)}`;
+      }
+      document.body.appendChild(pre);
+      render();
+    }, 0);
+    return;
+  }
+
+  // ?demo[=strokes|wash|bloom|drop]: escena de prueba al arrancar (comprobar la simulación sin ratón).
+  if (params.has('demo')) {
+    const name = params.get('demo') || 'strokes';
+    const scene = SCENES[name];
+    if (scene) scene(wc);
+    else console.warn(`[demo] escena desconocida: ${name} (hay: ${Object.keys(SCENES).join(', ')})`);
+  }
+
+  // ?warm=N avanza N sub-pasos antes de empezar (para ver el resultado seco en capturas).
+  // ?fillat=x,y (fracciones de la hoja): relleno al arrancar con el pigmento elegido (pruebas sin ratón).
+  const fillAt = params.get('fillat');
+  if (fillAt) {
+    const [fx, fy] = fillAt.split(',').map(Number);
+    fill.start(fx * wc.width, fy * wc.height, brush.settings.water, brush.settings.pigment, brush.settings.load * 4);
+  }
+  const warm = Number(params.get('warm')) || 0;
+  for (let i = 0; i < warm; i += sim.params.substeps) {
+    fill.update();
+    wc.step();
+  }
+
+  // Bucle: paso fijo con `substeps` sub-pasos por frame. Si un frame se alarga, la
+  // simulación se ralentiza en vez de acumular pasos y explotar.
+  const frame = (): void => {
+    brush.flush();
+    fill.update();
+    if (!paused) wc.step();
+    render();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+main();

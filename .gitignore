@@ -1,0 +1,6 @@
+node_modules
+dist
+*.local
+# Referencias visuales: solo estudio local, revisar licencia antes de publicar
+docs/referencias/
+legacy/ejmeplos/

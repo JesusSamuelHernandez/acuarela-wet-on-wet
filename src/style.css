@@ -1,0 +1,126 @@
+/* Mesa minimalista con la hoja encima y el panel de herramientas aparte. */
+:root {
+  --desk: #e7e3db;
+  --panel: #f7f5f0;
+  --ink: #2f2d2a;
+  --muted: #8a857c;
+  --line: #dcd7cd;
+  --accent: #3b3a36;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  font: 13px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--ink);
+  background: var(--desk);
+}
+
+body { display: flex; }
+
+/* Mesa: tono liso con una viñeta muy suave, la luz cae desde arriba. */
+#desk {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse 80% 70% at 50% 40%, #ece9e2 0%, var(--desk) 60%, #dcd7ce 100%);
+}
+
+/* La hoja: sombra de contacto ceñida más una sombra amplia y desplazada hacia abajo. */
+#canvas {
+  display: block;
+  border-radius: 1px;
+  box-shadow:
+    0 0 0 0.5px rgba(60, 50, 35, 0.18),
+    0 1px 2px rgba(60, 50, 35, 0.22),
+    0 6px 14px -4px rgba(60, 50, 35, 0.18),
+    0 22px 48px -12px rgba(60, 50, 35, 0.28);
+  cursor: crosshair;
+}
+
+#panel {
+  width: 236px;
+  flex: none;
+  box-sizing: border-box;
+  padding: 18px 16px;
+  overflow-y: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+#panel h1 {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+#panel section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+#panel h2 {
+  flex-basis: 100%;
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+#panel button {
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fffdf9;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+#panel button:hover { border-color: #bdb6a8; }
+#panel button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+
+/* Botón de color: muestra del pigmento a la izquierda. */
+#panel button.swatch { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; white-space: nowrap; }
+#panel button.swatch::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--c, transparent);
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+#panel .slider {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 6px;
+  color: #5d5952;
+}
+#panel .slider input { width: 100%; accent-color: var(--accent); }
+
+#panel .hint { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+#panel kbd {
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #fff;
+  font: 11px ui-monospace, monospace;
+}
+
+/* Pantallas estrechas: el panel pasa abajo. */
+@media (max-width: 700px) {
+  body { flex-direction: column-reverse; }
+  #panel { width: auto; max-height: 40vh; border-right: 0; border-top: 1px solid var(--line); }
+}
