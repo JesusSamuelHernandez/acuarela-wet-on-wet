@@ -3,14 +3,19 @@ import { BakedLayer } from './baked';
 import type { FullscreenQuad } from '../gl/framebuffer';
 import type { Paper } from '../paper/paper';
 import { PigmentField } from './pigments';
+import { FilmWater } from './filmWater';
 import { ShallowWater, type ShallowWaterOptions } from './shallowWater';
+import type { WaterSim } from './water';
+
+/** Ajustes del pigmento para el modelo de agua «película». */
+export const FILM_PIGMENT_PARAMS = { kGran: 0.06, granFine: 0.3 };
 
 /** Parámetros propios del campo de tinta (el resto, como los de los pigmentos). */
 export const INK_PARAMS = { kStain: 4e-4, kSpread: 0.1, gumLife: 80, spreadGrain: 1 };
 
 /** Agua + pigmento acoplados. Es lo que usan las herramientas y el bucle principal. */
 export class Watercolor {
-  readonly water: ShallowWater;
+  readonly water: WaterSim;
   readonly pigments: PigmentField;
   /** Tinta china de la pluma fuente (campo propio, un solo pigmento en el canal r). */
   readonly ink: PigmentField;
@@ -34,12 +39,19 @@ export class Watercolor {
        * (deriva de masa de varios %).
        */
       pigmentFormat?: 'half' | 'float';
+      /** Modelo de agua: 'film' (película, por defecto) o 'shallow' (aguas someras, ver docs/fisica). */
+      water?: 'film' | 'shallow';
     } = {},
   ) {
-    this.water = new ShallowWater(gl, quad, paper, options);
+    this.water = options.water === 'shallow'
+      ? new ShallowWater(gl, quad, paper, options)
+      : new FilmWater(gl, quad, paper, options);
     const pf = options.pigmentFormat ?? options.format ?? 'half';
     // Copia: los canales cambian de pigmento (useColor) y la lista original no debe cambiar.
     this.pigments = new PigmentField(gl, quad, paper, this.water, [...(options.pigments ?? PIGMENTS)], pf);
+    // En la película el agua queda fina más tiempo (no se nivela) y la deriva a los valles actúa más:
+    // la granulación calibrada con aguas someras salía exagerada (manchas celulares en los lavados).
+    if (this.water.film) Object.assign(this.pigments.params, FILM_PIGMENT_PARAMS);
     this.baked = new BakedLayer(gl, quad, paper.width, paper.height, this.pigments.format, this.pigments.filter);
     this.ink = new PigmentField(gl, quad, paper, this.water, [INK], pf);
     // Tinta china: se agarra a las fibras enseguida (laca + negro de humo muy fino) y su apertura es

@@ -62,7 +62,11 @@ function main(): void {
 
   const quad = new FullscreenQuad(gl);
   const paper = new Paper(gl, quad, gw, gh);
-  const wc = new Watercolor(gl, quad, paper, { pigmentFormat: caps.floatRenderable ? 'float' : 'half' });
+  // ?agua=someras: el modelo de agua anterior (aguas someras, ver docs/fisica/agua_aguas_someras.md).
+  const wc = new Watercolor(gl, quad, paper, {
+    pigmentFormat: caps.floatRenderable ? 'float' : 'half',
+    water: params.get('agua') === 'someras' ? 'shallow' : 'film',
+  });
   const sim = wc.water;
   const view = new PaperView(gl, quad);
   const brush = new WaterBrush(canvas, wc);

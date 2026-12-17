@@ -4,6 +4,7 @@ import { readTarget, type FullscreenQuad } from '../gl/framebuffer';
 import type { Paper } from '../paper/paper';
 import { DEFAULT_WATER_PARAMS } from '../sim/params';
 import { ShallowWater } from '../sim/shallowWater';
+import type { WaterSim } from '../sim/water';
 import type { SimStats } from '../sim/stats';
 import type { Watercolor } from '../sim/watercolor';
 import { SCENES, touch, wetCircle } from './scenes';
@@ -13,7 +14,7 @@ export interface TestApi {
   caps: GLCaps;
   quad: FullscreenQuad;
   paper: Paper;
-  sim: ShallowWater;
+  sim: WaterSim;
   wc: Watercolor;
 }
 
@@ -35,7 +36,7 @@ function pearson(a: number[], b: number[]): number {
  * Las pruebas se calibraron con el secado físico (dryRate = 1) y sin Flujo (flow = 0); la app seca
  * más lento y mueve más el agua. Se respetan los valores pasados explícitamente con ?o=dryRate:x / flow:x.
  */
-function calibratedDrying(sim: ShallowWater): void {
+function calibratedDrying(sim: WaterSim): void {
   if (!/dryRate/.test(location.search)) sim.params.dryRate = 1;
   if (!/flow/.test(location.search)) sim.params.flow = 0;
 }
@@ -639,7 +640,7 @@ function rng(seed: number): () => number {
   };
 }
 
-function puddle(sim: ShallowWater, radius: number): void {
+function puddle(sim: WaterSim, radius: number): void {
   for (let i = 0; i < 8; i++) {
     sim.inject(sim.width / 2, sim.height / 2, sim.width / 2, sim.height / 2, radius, 0.03);
   }

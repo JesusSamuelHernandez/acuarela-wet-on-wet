@@ -11,6 +11,11 @@ Simulador de acuarela en el navegador (WebGL2 + TypeScript + Vite). El agua, el 
 - **Mojar la hoja** (M), **secar ya** (S), **limpiar** (C) y **descargar PNG** (P).
 - Controles de flujo del agua, velocidad de secado, tipo, rugosidad y grano del papel.
 
+## Física
+
+- **Agua «película»** (por defecto): el agua de la pincelada se queda donde se puso, avanza con un frente nítido que sigue el grano del papel y se seca desde las orillas. Ver [docs/fisica/agua_pelicula.md](docs/fisica/agua_pelicula.md).
+- **Agua «aguas someras»** (`?agua=someras`): el modelo anterior, un fluido con presión e inercia, documentado para reutilizarlo en [docs/fisica/agua_aguas_someras.md](docs/fisica/agua_aguas_someras.md). Su código congelado está en la etiqueta `fisica-aguas-someras-v1`.
+
 ## Desarrollo
 
 Requiere Node.js 22.

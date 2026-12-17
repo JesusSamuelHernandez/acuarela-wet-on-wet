@@ -8,28 +8,21 @@ import { computeStats, type SimStats } from './stats';
 /** dryRate mientras dura "secar ya" (30× la calibración física). */
 const DRY_BOOST = 30;
 
-export interface StepHooks {
-  afterVel?: () => void;
-  afterDry?: (substeps: number) => void;
-}
+import type { DensitySource, StepHooks, WaterSim } from './water';
+export type { DensitySource, StepHooks } from './water';
 
 export interface ShallowWaterOptions {
   /** 'half' (RGBA16F, por defecto) o 'float' (RGBA32F; requiere OES_texture_float_linear). */
   format?: 'half' | 'float';
 }
 
-/** Pigmento en suspensión que hace el agua más densa (lo aporta PigmentField). */
-export interface DensitySource {
-  texture: () => RenderTarget;
-  /** Exceso de densidad por unidad de masa de cada pigmento (canales r, g, b). */
-  weights: [number, number, number];
-}
 
 /**
  * Agua poco profunda sobre el papel. El estado vive en un único ping-pong:
  * r = w, g = u, b = v, a = s. Unidades de textura: 0 = estado, 1 = papel, 2 = máscara, 3 = pigmento.
  */
-export class ShallowWater {
+export class ShallowWater implements WaterSim {
+  readonly film = false;
   readonly state: PingPong;
   readonly params: WaterParams = { ...DEFAULT_WATER_PARAMS };
   readonly width: number;
@@ -110,7 +103,8 @@ export class ShallowWater {
       .set1f('uAlpha', p.alpha)
       .set1f('uWadv', p.wadv)
       .set1f('uTension', p.tension)
-      .set1f('uSRef', p.sCap * 0.5);
+      .set1f('uSRef', p.sCap * 0.5)
+      .set1f('uFilm', 0);
   }
 
   /**

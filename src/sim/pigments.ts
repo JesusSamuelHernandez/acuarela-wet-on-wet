@@ -4,7 +4,7 @@ import { ZERO_CHANNEL_FRAG } from './baked';
 import { Program } from '../gl/program';
 import type { Paper } from '../paper/paper';
 import { PIG_ADV_FRAG, PIG_FILL_FRAG, PIG_INJECT_FRAG, SETTLE_D_FRAG, SETTLE_G_FRAG } from './pigmentShaders';
-import type { ShallowWater } from './shallowWater';
+import type { WaterSim } from './water';
 
 export interface PigmentParams {
   /** Asentamiento base: flujo al papel por unidad de concentración (tasa fraccional = kS·…/w, por sub-paso). */
@@ -92,7 +92,7 @@ export class PigmentField {
     private readonly gl: WebGL2RenderingContext,
     private readonly quad: FullscreenQuad,
     private readonly paper: Paper,
-    private readonly water: ShallowWater,
+    private readonly water: WaterSim,
     readonly defs: PigmentDef[],
     format: 'half' | 'float' = 'half',
   ) {
@@ -196,7 +196,8 @@ export class PigmentField {
         .set1f('uKL', p.kL)
         .set1f('uKEdge', p.kEdge)
         .set1f('uKDark', p.kDark)
-        .set1f('uGumLife', p.gumLife);
+        .set1f('uGumLife', p.gumLife)
+        .set1f('uFilm', this.water.film ? 1 : 0);
       gl.uniform3f(prog.loc('uRho'), rho[0], rho[1], rho[2]);
       gl.uniform3f(prog.loc('uSigma'), sigma[0], sigma[1], sigma[2]);
     };

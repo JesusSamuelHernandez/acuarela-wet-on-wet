@@ -4,7 +4,7 @@
  * Papel (uPaper): r = h altura visual, g = c capacidad de absorción, b = hφ altura FÍSICA (suavizada).
  * La física usa siempre hφ (ver Paper): el detalle de escala texel crea canales de una celda.
  */
-const HEADER = /* glsl */ `#version 300 es
+export const HEADER = /* glsl */ `#version 300 es
 precision highp float;
 precision highp sampler2D;
 uniform sampler2D uSrc;
@@ -38,6 +38,11 @@ float Hp(ivec2 p) { return texelFetch(uPaper, cl(p), 0).b; }
 export const CONTACT_GLSL = /* glsl */ `
 uniform sampler2D uMask;   // r = humedad suavizada, g = profundidad media suavizada
 uniform float uWmin, uAlpha, uWadv, uSRef, uTension;
+// Modelo de película (FilmWater): sin línea de contacto; el pigmento se mueve según su movilidad,
+// una función suave de la humedad (sin umbrales por celda), y la línea de marea sale de un flujo
+// hacia el lado más seco (uTide). uFilm = 0 en el modelo de aguas someras.
+uniform float uFilm, uWmob, uTide;
+float mob(float w) { return smoothstep(uWmin, uWmob, w); }
 vec2 MW(ivec2 q) { return texelFetch(uMask, clamp(q, ivec2(0), textureSize(uMask, 0) - 1), 0).rg; }
 float Mk(ivec2 q) { return MW(q).r; }
 float openFace(float wa, float wb, float ha, float hb, float sb, ivec2 qb) {

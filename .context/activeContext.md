@@ -126,3 +126,13 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 - `pigmentFromColor(hex, rasgos)`: primarios de spectral.js promediados a 8 bandas, más Newton con la pseudoinversa de BAND_TO_RGB para que la muestra coincida con el hex. `PALETTE` tiene 13 pigmentos con su comportamiento; `PIGMENTS` (los 3 iniciales) no cambia para escenas y pruebas.
 - UI: Agua (4), 3 godetes (5-7), paleta de 13 y "cualquier color" (input color). Escena `?demo=palette`.
 - Pendiente de la Tarea 7: pincel fino por velocidad, gotero y salpicadura, pausa del secado y modo demo.
+
+## Agua «película» (2026-12-17)
+- El usuario reportó dos problemas: filas de puntos y líneas rectas al secar los bordes, y agua que se comporta «como en una alberca».
+- La física de aguas someras se guardó en tres sitios: la etiqueta `fisica-aguas-someras-v1` (en GitHub), `docs/fisica/agua_aguas_someras.md` (para otros proyectos) y la app con `?agua=someras`.
+- Nuevo `FilmWater` (por defecto), basado en watercolor-playground. Interfaz común `WaterSim` en `src/sim/water.ts`.
+  - **Agua:** w sin presión; avanza por difusión no lineal (D ∝ w², frente nítido), más por los valles; secado exponencial (fTau) más pérdida lineal.
+  - **Velocidad:** solo del pincel y de la densidad del pigmento; proyección incompresible (Jacobi ×20), vorticity confinement, amortiguada y confinada a lo mojado.
+  - **Pigmento (uFilm = 1):** caras con movilidad suave mob(w) = smoothstep(wmin, fWmob, w); línea de marea `fTide·Δw` hacia lo más seco; borde de asentamiento por la máscara. Granulación a la mitad (`FILM_PIGMENT_PARAMS`).
+- Capturas: sin franjas ni puntos en el relleno con bordes rectos; trazos con borde nítido y algo de marea. Con fTide 4 casi todo el pigmento iba al borde; 1.2 queda equilibrado.
+- Pendiente: recalibrar las métricas de `?test=pigment` (anillo, bloom, tocar) para el modelo de película; son de aguas someras.

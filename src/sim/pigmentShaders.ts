@@ -83,7 +83,12 @@ float HG(ivec2 p) { vec4 q = texelFetch(uPaper, cl(p), 0); return mix(q.b, q.r, 
 vec4 faceFlux(vec4 a, vec4 b, vec4 ga, vec4 gb, float va, float vb, float ha, float hb, ivec2 pa, ivec2 pb, bool border) {
   if (border) return vec4(0.0);
   float v0 = clamp(0.5 * (va + vb), -uVmax, uVmax);
-  if (a.r > uWmin && b.r > uWmin) {
+  // Película: la cara deja pasar según la movilidad de ambos lados (suave, sin umbral por celda).
+  float gate = uFilm > 0.5 ? mob(a.r) * mob(b.r) : 1.0;
+  if (uFilm > 0.5 && gate <= 0.0) return vec4(0.0);
+  if (uFilm > 0.5 || (a.r > uWmin && b.r > uWmin)) {
+    a.r = max(a.r, 1e-4);
+    b.r = max(b.r, 1e-4);
     // Ambas mojadas: la cara está abierta. El pigmento denso resbala de crestas a valles en capa fina.
     float thin = 1.0 - smoothstep(0.02, 0.10, 0.5 * (a.r + b.r));
     float hga = HG(pa), hgb = HG(pb);
@@ -106,7 +111,11 @@ vec4 faceFlux(vec4 a, vec4 b, vec4 ga, vec4 gb, float va, float vb, float ha, fl
     float dmin = min(a.r, b.r);
     vec3 fp = vk * mix(gb.rgb, ga.rgb, step(0.0, vk)) + uDiff * dmin * (ga.rgb / a.r - gb.rgb / b.r);
     float fg = vg * (vg > 0.0 ? ga.a : gb.a) + uDiffGum * dmin * (ga.a / a.r - gb.a / b.r);
-    return vec4(fp, fg);
+    if (uFilm < 0.5) return vec4(fp, fg);
+    // Línea de marea: el agua acude a reponer lo que se evapora en la orilla, más fina, y arrastra
+    // pigmento hacia el lado más seco; donde la movilidad se apaga, queda varado.
+    float e = clamp(uTide * (a.r - b.r), -0.04, 0.04);
+    return (vec4(fp, fg) + e * (e > 0.0 ? ga : gb)) * gate;
   }
   // Hacia o desde una celda seca: solo lo que el agua pueda cruzar.
   float o = v0 > 0.0 ? openFace(a.r, b.r, ha, hb, b.a, pb) : openFace(b.r, a.r, hb, ha, a.a, pa);
@@ -141,6 +150,7 @@ uniform sampler2D uState;  // tras el secado
 uniform sampler2D uPaper;
 uniform sampler2D uMask;   // humedad suavizada
 uniform float uWmin, uDt, uKS, uKStain, uKL, uKEdge, uKDark, uGranFine, uGumLife;
+uniform float uFilm;       // 1 = modelo de película: borde por la humedad suavizada, no por vecinos
 uniform vec3 uRho, uSigma;
 
 ivec2 cl(ivec2 p) { return clamp(p, ivec2(0), textureSize(uSrc, 0) - 1); }
@@ -173,7 +183,7 @@ void compute(out vec3 g, out vec3 d, out vec3 dep, out vec3 lift, out float dark
              + float(texelFetch(uState, cl(p - ivec2(1, 0)), 0).r > uWmin)
              + float(texelFetch(uState, cl(p + ivec2(0, 1)), 0).r > uWmin)
              + float(texelFetch(uState, cl(p - ivec2(0, 1)), 0).r > uWmin);
-  float edge = 1.0 - wet4 / 4.0;
+  float edge = uFilm > 0.5 ? clamp(2.0 * (1.0 - M(p)), 0.0, 1.0) : 1.0 - wet4 / 4.0;
 
   // El flujo que llega al papel es proporcional a la CONCENTRACIÓN (g/w), no a la masa de la
   // columna: en agua profunda el pigmento sigue en suspensión (y el flujo lo lleva al borde

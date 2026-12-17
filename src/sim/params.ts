@@ -74,6 +74,30 @@ export interface WaterParams {
   dryRate: number;
   /** Sub-pasos físicos por frame. */
   substeps: number;
+
+  // --- Modelo «película» (FilmWater); el de aguas someras los ignora. ---
+  /** Avance del agua por difusión, fracción mezclada con las vecinas por frame. */
+  fSpread: number;
+  /** Profundidad a la que el avance es pleno (D ∝ (w/fWsp)²: la película fina apenas avanza). */
+  fWsp: number;
+  /** Cuánto más avanza por los valles del papel que por las crestas, [0,1]. */
+  fGrain: number;
+  /** Fracción de la velocidad que arrastra el agua (el pigmento la sigue entera). */
+  fAdv: number;
+  /** Tiempo de secado exponencial (sub-pasos por e-fold con dryRate = 1). */
+  fTau: number;
+  /** Profundidad a la que la velocidad ya no está frenada por la capa fina. */
+  fWref: number;
+  /** Profundidad a la que el pigmento es plenamente móvil (por debajo se va quedando). */
+  fWmob: number;
+  /** Línea de marea: flujo de pigmento hacia el lado más seco por unidad de diferencia de agua. */
+  fTide: number;
+  /** Amortiguación de la velocidad por sub-paso (flujo 0; con flujo 1 baja a 1/5). */
+  fDamp: number;
+  /** Confinamiento de vórtices por sub-paso (flujo 0; con flujo 1, ×6.5). */
+  fVort: number;
+  /** Iteraciones de Jacobi de la presión por frame. */
+  fIters: number;
 }
 
 export const DEFAULT_WATER_PARAMS: WaterParams = {
@@ -103,6 +127,17 @@ export const DEFAULT_WATER_PARAMS: WaterParams = {
   eS: 0.25,
   dryRate: 0.2,
   substeps: 4,
+  fSpread: 0.15,
+  fWsp: 0.05,
+  fGrain: 1,
+  fAdv: 0.6,
+  fTau: 600,
+  fWref: 0.04,
+  fWmob: 0.03,
+  fTide: 1.2,
+  fDamp: 3 / 240,
+  fVort: 4 / 240,
+  fIters: 20,
 };
 
 /** Valores efectivos de los parámetros que modula `flow` (ver WaterParams.flow). */
