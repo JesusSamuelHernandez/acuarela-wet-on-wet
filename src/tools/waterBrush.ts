@@ -6,8 +6,11 @@ interface Pt {
   y: number;
 }
 
-/** Pincel (agua y pigmento), pluma fuente (tinta china) o relleno (bote: un toque llena la zona). */
-export type ToolKind = 'brush' | 'pen' | 'fill';
+/**
+ * Pincel (agua y pigmento), pluma fuente (tinta china), gotero (una gota con salpicadura por toque)
+ * o relleno (bote: un toque llena la zona).
+ */
+export type ToolKind = 'brush' | 'pen' | 'drop' | 'fill';
 
 export interface BrushSettings {
   tool: ToolKind;
@@ -31,6 +34,8 @@ export const BRUSH_PRESETS = {
 } as const;
 
 const MAX_SEGMENTS_PER_FRAME = 16;
+/** Agua de una gota del gotero (profundidad en el centro). */
+const DROP_WATER = 0.15;
 
 /**
  * Pincel de agua y pigmento. Los eventos de puntero se acumulan como una trayectoria y se
@@ -55,6 +60,13 @@ export class WaterBrush {
       if (this.settings.tool === 'fill') {
         const p = this.toTexel(e);
         this.onTap?.(p.x, p.y);
+        return;
+      }
+      if (this.settings.tool === 'drop') {
+        // Gotero: una gota por toque (más grande que el pincel y con más agua y pigmento).
+        const p = this.toTexel(e);
+        const { radius, pigment, load } = this.settings;
+        this.sim.drop(p.x, p.y, radius * 1.3 * this.sim.height, DROP_WATER, pigment, load * 6);
         return;
       }
       canvas.setPointerCapture(e.pointerId);

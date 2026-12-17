@@ -64,17 +64,21 @@ uniform float uWcap;
 uniform vec2 uDrag;   // velocidad del pincel (texel/sub-paso, ya escalada y acotada)
 uniform float uKDrag; // cuánto arrastra el agua que toca por inyección
 uniform float uWmin;
+uniform float uRadial; // gotero: velocidad hacia fuera del centro (texel/sub-paso en el borde)
 void main() {
   vec4 s = S(ivec2(gl_FragCoord.xy));
   vec2 ab = uB - uA;
   float len2 = dot(ab, ab);
   float t = len2 > 0.0 ? clamp(dot(gl_FragCoord.xy - uA, ab) / len2, 0.0, 1.0) : 0.0;
-  float d = length(gl_FragCoord.xy - (uA + ab * t));
+  vec2 rel = gl_FragCoord.xy - (uA + ab * t);
+  float d = length(rel);
   float f = 1.0 - smoothstep(0.0, uR, d);
   // El pincel que se mueve sobre agua la arrastra consigo: solo donde ya había agua (en seco no hay
   // fluido que empujar, el agua nueva sale con la velocidad del pincel al mezclarse en el paso siguiente).
   if (s.r > uWmin) s.gb = mix(s.gb, uDrag, uKDrag * f);
   s.r = min(s.r + uQ * f, max(s.r, uWcap));
+  // La gota que cae empuja el agua hacia fuera (máximo a media distancia del centro).
+  if (uRadial > 0.0 && s.r > uWmin) s.gb += uRadial * 4.0 * f * (1.0 - f) * rel / max(d, 1.0);
   outColor = s;
 }
 `;

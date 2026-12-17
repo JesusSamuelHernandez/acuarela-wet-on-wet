@@ -134,6 +134,26 @@ export class Watercolor {
   }
 
   /**
+   * Gotero: deja caer una gota de agua (con pigmento si `pigment` ≥ 0) que empuja hacia fuera el agua
+   * que encuentra, y salpica unas gotitas alrededor. `r` = radio de la gota (texels).
+   */
+  drop(x: number, y: number, r: number, water: number, pigment = -1, load = 0, rand: () => number = Math.random): void {
+    const umax = this.water.params.umax;
+    if (pigment >= 0 && load > 0) this.pigments.inject(x, y, x, y, r, pigment, load);
+    this.water.inject(x, y, x, y, r, water, [0, 0], 0.6 * umax);
+    // Salpicadura: gotitas a 1.3-2.6 radios, más pequeñas cuanto más lejos.
+    const n = 3 + Math.floor(rand() * 6);
+    for (let i = 0; i < n; i++) {
+      const a = rand() * Math.PI * 2;
+      const dist = r * (1.3 + 1.3 * rand());
+      const rr = Math.max(r * (0.06 + 0.14 * rand()) * (2.6 * r / (dist + r)), 0.7);
+      const sx = x + Math.cos(a) * dist, sy = y + Math.sin(a) * dist;
+      if (pigment >= 0 && load > 0) this.pigments.inject(sx, sy, sx, sy, rr, pigment, load * 0.6);
+      this.water.inject(sx, sy, sx, sy, rr, water * 0.7);
+    }
+  }
+
+  /**
    * Pluma fuente: traza tinta sin añadir agua. Sobre papel seco se fija al instante (línea nítida);
    * sobre papel mojado queda en suspensión y se abre en plumas como la tinta china.
    */

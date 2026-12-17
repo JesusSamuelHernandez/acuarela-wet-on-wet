@@ -1,5 +1,7 @@
 import './style.css';
-import { INK, PALETTE, pigmentFromColor, srgbToHex, swatchSrgb, type PigmentDef } from './color/pigments';
+import { PALETTE_SETS } from './color/palettes';
+import { INK, pigmentFromColor, srgbToHex, swatchSrgb, type PigmentDef } from './color/pigments';
+import { toolCursor } from './ui/cursors';
 import { SCENES } from './dev/scenes';
 import { createGL, showUnsupported, UnsupportedError } from './gl/context';
 import { FullscreenQuad } from './gl/framebuffer';
@@ -137,14 +139,17 @@ function main(): void {
 
   section('Herramienta');
   const toolButtons = new Map<ToolKind, HTMLButtonElement>();
+  // El cursor depende de la herramienta y del color cargado (se asigna en la sección Color).
+  let updateCursor = (): void => {};
   const selectTool = (tool: ToolKind): void => {
     brush.settings.tool = tool;
     for (const [k, b] of toolButtons) b.classList.toggle('on', k === tool);
-    canvas.style.cursor = tool === 'fill' ? 'cell' : 'crosshair';
+    updateCursor();
   };
   ([
     ['brush', 'B · Pincel', 'Agua y pigmento'],
     ['pen', 'F · Pluma', 'Pluma fuente con tinta china: línea fina; en lo mojado se abre en plumas'],
+    ['drop', 'G · Gotero', 'Deja caer una gota del color elegido (o de agua): empuja el agua y salpica gotitas'],
     ['fill', 'R · Relleno', 'Toca una zona cerrada por líneas o pintura y se llena con un lavado'],
   ] as [ToolKind, string, string][]).forEach(([tool, label, tip]) => {
     const b = document.createElement('button');
@@ -181,6 +186,18 @@ function main(): void {
     return b;
   });
 
+  // Paletas propuestas: cambian los colores de la cuadrícula (los godetes no cambian).
+  const paletteSelect = document.createElement('select');
+  paletteSelect.className = 'palette-select';
+  paletteSelect.title = 'Paleta de colores propuesta';
+  for (const set of PALETTE_SETS) {
+    const o = document.createElement('option');
+    o.value = set.id;
+    o.textContent = set.name;
+    o.title = set.hint;
+    paletteSelect.appendChild(o);
+  }
+  bar.appendChild(paletteSelect);
   const grid = document.createElement('div');
   grid.className = 'palette';
   bar.appendChild(grid);
@@ -193,11 +210,20 @@ function main(): void {
     b.addEventListener('click', () => chooseColor(def));
     return b;
   };
-  for (const def of PALETTE) {
-    const b = chip(def);
-    grid.appendChild(b);
-    paletteButtons.set(def.id, b);
-  }
+  const showPalette = (id: string): void => {
+    const set = PALETTE_SETS.find((p) => p.id === id) ?? PALETTE_SETS[0];
+    for (const b of paletteButtons.values()) b.remove();
+    paletteButtons.clear();
+    for (const def of set.colors) {
+      const b = chip(def);
+      grid.insertBefore(b, custom);
+      paletteButtons.set(def.id, b);
+    }
+    paletteSelect.value = set.id;
+    paletteSelect.title = set.hint;
+    refreshColor();
+  };
+  paletteSelect.addEventListener('change', () => showPalette(paletteSelect.value));
   // Cualquier color: el selector del navegador; se vuelve un pigmento de comportamiento medio.
   const custom = document.createElement('label');
   custom.className = 'chip custom';
@@ -209,6 +235,10 @@ function main(): void {
   custom.appendChild(picker);
   grid.appendChild(custom);
   bar.appendChild(colorMsg);
+  updateCursor = (): void => {
+    const sel = brush.settings.pigment;
+    canvas.style.cursor = toolCursor(brush.settings.tool, sel >= 0 ? hexOf(wc.pigments.defs[sel]) : null);
+  };
 
   const refreshColor = (): void => {
     const sel = brush.settings.pigment;
@@ -222,6 +252,7 @@ function main(): void {
     const selId = sel >= 0 ? wc.pigments.defs[sel].id : '';
     for (const [id, b] of paletteButtons) b.classList.toggle('on', id === selId);
     custom.classList.toggle('on', selId.startsWith('custom-'));
+    updateCursor();
   };
   const selectPigment = (index: number): void => {
     brush.settings.pigment = index;
@@ -237,6 +268,7 @@ function main(): void {
     }
     selectPigment(slot);
   };
+  showPalette(PALETTE_SETS[0].id);
 
   // Deslizador con etiqueta; `log` = escala logarítmica (para tasas). Devuelve un setter.
   const slider = (label: string, title: string, min: number, max: number, value: number,
@@ -336,7 +368,7 @@ function main(): void {
   hint.className = 'hint';
   hint.innerHTML =
     'Moja con <b>Agua</b> y toca con un pigmento en modo <b>Tocar</b>.<br>' +
-    '<kbd>B</kbd> pincel · <kbd>F</kbd> pluma · <kbd>R</kbd> relleno · <kbd>M</kbd> mojar la hoja · <kbd>C</kbd> limpiar · <kbd>P</kbd> descargar · <kbd>S</kbd> secar · <kbd>W</kbd> humedad · <kbd>D</kbd> depurar · <kbd>espacio</kbd> pausa';
+    '<kbd>B</kbd> pincel · <kbd>F</kbd> pluma · <kbd>G</kbd> gotero · <kbd>R</kbd> relleno · <kbd>M</kbd> mojar la hoja · <kbd>C</kbd> limpiar · <kbd>P</kbd> descargar · <kbd>S</kbd> secar · <kbd>W</kbd> humedad · <kbd>D</kbd> depurar · <kbd>espacio</kbd> pausa';
   panel.appendChild(hint);
   window.addEventListener('resize', () => fitSheet(canvas, desk));
   selectPaper(paper.kind);
@@ -351,6 +383,7 @@ function main(): void {
     if (k === 'c') clearSheet();
     if (k === 'b') selectTool('brush');
     if (k === 'f') selectTool('pen');
+    if (k === 'g') selectTool('drop');
     if (k === 'r') selectTool('fill');
     if (k === 's') sim.dryNow();
     if (k === 'm') wc.wetAll();

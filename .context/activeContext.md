@@ -140,3 +140,9 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 ## Configuración de arranque (2026-12-17)
 - La app abre con la hoja mojada (`wetAll` si no hay `?demo`), dryRate 0.01 (el mínimo del deslizador, antes 0.05), rugosidad 0.3 (mínimo) y grano 2.5 (máximo). `?rough=`, `?grain=` y `?o=dryRate:` lo cambian.
 - Medido con `?test=wetall` en el modelo de película, a dryRate 1, en sub-pasos hasta perder el brillo / fijarse el pigmento / no quedar agua: ×1 = 240/380/540; ×2 = 520/680/840; ×3 = 720/880/1040; ×5 = 980/1140/1300; ×13 (tope wcap) = 1500/1640/1800. El tiempo escala con 1/dryRate; a 0.05 y 240 sub-pasos/s, ×1 seca en ~45 s.
+
+## Paletas, gotero y cursores (2026-12-17)
+- `src/color/palettes.ts`: 8 paletas propuestas (Clásica, Paisaje, Marina, Otoño, Flores, Tríada, Monocromo sepia e índigo) con 10 pigmentos extra; los pigmentos compartidos son el mismo objeto (mismo id → mismo godete). Se eligen con un selector en el panel y el botón «cualquier color» se conserva.
+- Gotero (G, `ToolKind 'drop'`): `Watercolor.drop` inyecta una gota (radio 1.3× el pincel, agua 0.15, carga ×6) con empuje radial (`uRadial` en INJECT_FRAG, 0.6·umax) y 3-8 gotitas de salpicadura. Escena `?demo=drops`.
+- Cursores SVG por herramienta (`src/ui/cursors.ts`): pincel con gota (agua) o punto del color cargado, plumín, gotero con el color y bote; se actualizan al cambiar de herramienta o de color.
+- Siguiente: el camino 2 (color espectral por punto, colores ilimitados) en la rama `color-espectral`.

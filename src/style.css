@@ -145,3 +145,13 @@ body { display: flex; }
 #panel .chip.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 #panel .note { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: #9a4a2a; min-height: 0; }
 #panel .note:empty { display: none; }
+#panel .palette-select {
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}

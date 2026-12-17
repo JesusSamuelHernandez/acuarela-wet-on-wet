@@ -4,9 +4,10 @@ Simulador de acuarela en el navegador (WebGL2 + TypeScript + Vite). El agua, el 
 
 ## Qué se puede hacer
 
-- **Color:** paleta de 13 pigmentos de acuarela (cada uno con su granulación y su poder de tinción) y cualquier color con el selector. Hasta 3 colores mojados a la vez; lo seco conserva su color.
+- **Color:** paletas propuestas (clásica, paisaje, marina, otoño, flores, tríada, monocromos) con pigmentos de acuarela (cada uno con su granulación y su poder de tinción) y cualquier color con el selector. Hasta 3 colores mojados a la vez; lo seco conserva su color.
 - **Pincel** (B) con agua y carga de pigmento por separado, y modo **Tocar** (T) para dejar caer color en zonas mojadas.
 - **Pluma fuente** (F) con tinta china: línea nítida en seco, se abre en lo mojado.
+- **Gotero** (G): una gota del color elegido (o de agua) que empuja el agua y salpica gotitas.
 - **Relleno** (R): toca una zona cerrada y se llena con un lavado.
 - **Mojar la hoja** (M), **secar ya** (S), **limpiar** (C) y **descargar PNG** (P).
 - Controles de flujo del agua, velocidad de secado, tipo, rugosidad y grano del papel.

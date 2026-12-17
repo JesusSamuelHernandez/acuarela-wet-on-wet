@@ -120,7 +120,10 @@ export class FilmWater implements WaterSim {
       .set1f('uTide', p.fTide);
   }
 
-  inject(ax: number, ay: number, bx: number, by: number, r: number, q: number, drag: [number, number] = [0, 0]): void {
+  inject(
+    ax: number, ay: number, bx: number, by: number, r: number, q: number,
+    drag: [number, number] = [0, 0], radial = 0,
+  ): void {
     const p = this.params;
     const vmax = p.dragMax * p.umax;
     const m = Math.hypot(drag[0], drag[1]);
@@ -133,7 +136,8 @@ export class FilmWater implements WaterSim {
       .set1f('uWcap', p.wcap)
       .set2f('uDrag', drag[0] * s, drag[1] * s)
       .set1f('uKDrag', m > 0 ? flowScaled(p).kDrag : 0)
-      .set1f('uWmin', p.wmin);
+      .set1f('uWmin', p.wmin)
+      .set1f('uRadial', Math.min(radial, p.umax));
     this.toState(this.injectP);
   }
 
