@@ -1,9 +1,13 @@
-# Prueba, compila y publica la app en GitHub Pages en cada push a main.
+# Prueba, compila y publica la app en GitHub Pages.
+# - main se publica en la raíz del sitio.
+# - La rama experimental color-espectral (si existe) se publica en /color-espectral/ para compararla.
+# Cualquiera de las dos ramas dispara la publicación de ambas. Si la rama experimental falla, main se
+# publica igual (sin la vista previa).
 name: Publicar en GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, color-espectral]
   workflow_dispatch:
 
 permissions:
@@ -15,22 +19,57 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+env:
+  PREVIEW_BRANCH: color-espectral
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+          cache-dependency-path: main/package-lock.json
+      - name: main · prueba y compila
+        working-directory: main
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: ¿Existe la rama experimental?
+        id: preview
+        working-directory: main
+        run: |
+          if git ls-remote --exit-code --heads origin "$PREVIEW_BRANCH" > /dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.preview.outputs.exists == 'true'
+        with:
+          ref: ${{ env.PREVIEW_BRANCH }}
+          path: preview
+      - name: Rama experimental · prueba y compila en /color-espectral/
+        if: steps.preview.outputs.exists == 'true'
+        continue-on-error: true
+        working-directory: preview
+        run: |
+          npm ci
+          npm test
+          npm run build
+          cp -r dist "../main/dist/$PREVIEW_BRANCH"
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: main/dist
 
   deploy:
     needs: build
