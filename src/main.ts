@@ -2,6 +2,8 @@ import './style.css';
 import { PALETTE_SETS } from './color/palettes';
 import { INK, pigmentFromColor, srgbToHex, swatchSrgb, type PigmentDef } from './color/pigments';
 import { toolCursor } from './ui/cursors';
+import { PAINTINGS, type Painting } from './paintings';
+import { Performer } from './paintings/performer';
 import { Dock, type DockItem } from './ui/dock';
 import { ICONS } from './ui/icons';
 import { ToolBadge } from './ui/toolBadge';
@@ -172,6 +174,8 @@ function main(): void {
     brush.settings.water, (v) => (brush.settings.water = v), true);
   const setLoad = slider('Carga', 'Pigmento que suelta el pincel', 0.002, 0.05,
     brush.settings.load, (v) => (brush.settings.load = v), true);
+  const setRadius = slider('Grosor', 'Grosor del pincel y tamaño de las gotas del gotero', 0.004, 0.1,
+    brush.settings.radius, (v) => (brush.settings.radius = v), true);
   let touching = false;
   const touchBtn = button('Tocar · T', 'Pincel escurrido y muy cargado: para tocar en mojado', () => setTouch((touching = !touching)));
   const setTouch = (on: boolean): void => {
@@ -337,6 +341,84 @@ function main(): void {
   dock.item({ label: 'Mojar la hoja (más agua cada vez)', key: 'M', icon: ICONS.wet, onClick: () => wc.wetAll() });
   dock.item({ label: 'Hoja nueva', key: 'C', icon: ICONS.clear, onClick: clearSheet });
   dock.item({ label: 'Descargar PNG', key: 'P', icon: ICONS.download, onClick: download });
+
+  // «Dibújame algo»: la app pinta en vivo una de las pinturas guardadas, en una hoja nueva.
+  pane(dock.item({ label: 'Dibújame algo', icon: ICONS.draw, popover: 'Dibújame algo' }));
+  const gallery = document.createElement('div');
+  gallery.className = 'gallery';
+  for (const painting of PAINTINGS) {
+    const b = document.createElement('button');
+    b.className = 'gallery-item';
+    const img = document.createElement('img');
+    img.src = painting.thumb;
+    img.alt = '';
+    const name = document.createElement('b');
+    name.textContent = painting.name;
+    const time = document.createElement('span');
+    time.textContent = `unos ${painting.minutes} min`;
+    b.append(img, name, time);
+    b.addEventListener('click', () => perform(painting));
+    gallery.appendChild(b);
+  }
+  bar.appendChild(gallery);
+  button('Sorpréndeme', 'Elige una pintura al azar', () => perform(PAINTINGS[Math.floor(Math.random() * PAINTINGS.length)]));
+  const note = document.createElement('p');
+  note.className = 'hint';
+  note.textContent = 'Empieza en una hoja nueva: descarga antes la tuya si quieres guardarla.';
+  bar.appendChild(note);
+
+  // Barra de la pintura en curso: nombre, pausa, velocidad y terminar.
+  let performer: Performer | null = null;
+  let speed = 1;
+  const show = document.createElement('div');
+  show.className = 'show-bar';
+  show.hidden = true;
+  document.body.appendChild(show);
+  const setPaused = (on: boolean): void => {
+    paused = on;
+    pauseBtn.textContent = on ? 'Continuar' : 'Pausa';
+  };
+  const setSpeed = (v: number): void => {
+    speed = v;
+    speedBtn.textContent = `${v}×`;
+  };
+  const showTitle = document.createElement('b');
+  show.appendChild(showTitle);
+  bar = show;
+  const pauseBtn = button('Pausa', 'Pausar o continuar · espacio', () => setPaused(!paused));
+  const speedBtn = button('1×', 'Cambiar la velocidad', () => setSpeed(speed === 1 ? 2 : speed === 2 ? 0.5 : 1));
+  button('Terminar', 'Dejar de pintar y seguir tú · Escape', () => performer?.stop());
+
+  const perform = (painting: Painting): void => {
+    if (performer) return;
+    dock.close();
+    clearSheet();
+    setPaused(false);
+    setNatural(false);
+    if (touching) setTouch((touching = false));
+    // Al terminar se recuperan los ajustes del pincel que tenía el usuario.
+    const mine = { ...brush.settings };
+    const flow = sim.params.flow;
+    sim.params.flow = 0; // sin corrientes: en una pintura de minutos arrastrarían el color fuera de su sitio
+    sim.dryNow(0);
+    showTitle.textContent = painting.name;
+    show.hidden = false;
+    performer = new Performer(canvas, panel, tray, brush, () => {
+      performer = null;
+      sim.params.flow = flow;
+      show.hidden = true;
+      setPaused(false);
+      dock.close();
+      Object.assign(brush.settings, mine);
+      setWater(mine.water);
+      setLoad(mine.load);
+      setRadius(mine.radius);
+      selectTool(mine.tool);
+      selectPigment(mine.pigment);
+    });
+    performer.play(painting.script(performer));
+  };
+
   pane(dock.item({ label: 'Ayuda', icon: ICONS.help, popover: 'Atajos' }));
   const hint = document.createElement('p');
   hint.className = 'hint';
@@ -361,6 +443,15 @@ function main(): void {
 
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    if (performer) {
+      // Mientras la app pinta, solo pausa y terminar.
+      if (e.key === ' ') {
+        setPaused(!paused);
+        e.preventDefault();
+      }
+      if (e.key === 'Escape') performer.stop();
+      return;
+    }
     if (e.key === '1' || e.key === '2' || e.key === '3') {
       selectPaper((Object.keys(PAPER_PRESETS) as PaperKind[])[Number(e.key) - 1]);
     }
@@ -438,6 +529,10 @@ function main(): void {
     if (scene) scene(wc);
     else console.warn(`[demo] escena desconocida: ${name} (hay: ${Object.keys(SCENES).join(', ')})`);
     selectPigment(brush.settings.pigment); // la escena puede haber cambiado los godetes
+  } else if (params.has('pintar')) {
+    // ?pintar[=id][&v=velocidad]: empieza a pintar una obra del catálogo («Dibújame algo»).
+    setSpeed(Math.min(Math.max(Number(params.get('v')) || 1, 0.25), 20));
+    perform(PAINTINGS.find((x) => x.id === params.get('pintar')) ?? PAINTINGS[0]);
   } else {
     // La app abre con la hoja mojada, lista para pintar mojado sobre mojado (?mojar=N: N pasadas).
     const passes = Math.max(1, Number(params.get('mojar')) || 1);
@@ -459,11 +554,30 @@ function main(): void {
 
   // Bucle: paso fijo con `substeps` sub-pasos por frame. Si un frame se alarga, la
   // simulación se ralentiza en vez de acumular pasos y explotar.
-  let frames = 0;
-  const frame = (): void => {
+  const tick = (): void => {
+    performer?.tick();
     brush.flush();
     fill.update();
-    if (!paused) wc.step();
+    wc.step();
+  };
+
+  // La pintura en vivo va a 60 pasos por segundo (por su velocidad) sea cual sea la pantalla.
+  let last = performance.now();
+  let due = 0;
+
+  let frames = 0;
+  const frame = (now: number): void => {
+    if (performer) {
+      due = Math.min(due + ((now - last) * 60 * speed) / 1000, 3 * Math.max(speed, 1));
+      if (paused) due = 0;
+      for (; due >= 0.95; due -= 1) tick();
+    } else if (!paused) {
+      tick();
+    } else {
+      brush.flush();
+      fill.update();
+    }
+    last = now;
     render();
     if (frames++ % 20 === 0) wetBadge.update(meter.measure(sim.state.read, sim.params.wmin, sim.params.wcap, WET_ALL_DEPTH));
     requestAnimationFrame(frame);

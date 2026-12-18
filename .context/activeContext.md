@@ -174,3 +174,11 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 ## Cursores de vidrio (2026-12-18)
 - `src/ui/cursors.ts` reescrito: cursores SVG 44×44 con el estilo de los iconos (degradado de la herramienta, brillo, borde blanco, resplandor). El contenido (agua/color/tinta) tiñe la punta. Punto activo en la punta (4,40; cubo 5,41). `toolCursorSvg` para muestras.
 - Relleno con la figura del cubo de Paint (rombo con asa, derrame a la derecha) en cursor e icono; el punto activo del cursor de relleno es la gota, abajo a la derecha (37,41).
+
+## Pintura en vivo ?pintar (2026-12-18)
+- `src/paintings/performer.ts` (cursor, clics reales, deslizadores, trazos con WaterBrush.press/drag/release) y `src/paintings/sol.ts` (guion del sol sobre el lago, generador: 1 yield = 1 frame). ~21 900 frames = 6.1 min. `?pintar=<id>&v=N` (N = velocidad); espacio pausa; Escape corta.
+- Nuevo deslizador Grosor en la tarjeta Pincel (0.004-0.1 del alto). Faltan teclas [ ] y circulo en el cursor.
+- Pruebas rapidas: Chrome headless con `--use-angle=d3d11` usa la GPU real (~20x mas rapido que swiftshader).
+- Segunda pintura: `src/paintings/otono.ts`, `?pintar=otono`; velocidad con `&v=N`. Tecnica: copa mojado sobre mojado + hojas con pincel casi seco (los racimos aguados en seco dejan cerco y parecen flores).
+- Rama `dibujame-algo`: menu «Dibújame algo» (varita) con catalogo `src/paintings/index.ts`, azar, y barra Pausa / velocidad / Terminar. Al terminar se restauran pincel, herramienta y color. Guia en docs/pinturas.md.
+- Pendiente: pluma con grosor variable (afinar en la punta), liquido de enmascarar (reservar blancos), teclas [ ] y circulo de grosor.

@@ -57,32 +57,51 @@ export class WaterBrush {
   ) {
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', (e) => {
-      if (this.settings.tool === 'fill') {
-        const p = this.toTexel(e);
-        this.onTap?.(p.x, p.y);
-        return;
-      }
-      if (this.settings.tool === 'drop') {
-        // Gotero: una gota por toque (más grande que el pincel y con más agua y pigmento).
-        const p = this.toTexel(e);
-        const { radius, pigment, load } = this.settings;
-        this.sim.drop(p.x, p.y, radius * 1.3 * this.sim.height, DROP_WATER, pigment, load * 6);
-        return;
-      }
-      canvas.setPointerCapture(e.pointerId);
-      this.down = true;
-      this.path = [this.toTexel(e)];
+      const p = this.toTexel(e);
+      this.press(p.x, p.y);
+      if (this.down) canvas.setPointerCapture(e.pointerId);
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!this.down) return;
       const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
       for (const ev of events.length ? events : [e]) this.path.push(this.toTexel(ev));
     });
-    const up = (): void => {
-      this.down = false;
-    };
+    const up = (): void => this.release();
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
+  }
+
+  get width(): number {
+    return this.sim.width;
+  }
+
+  get height(): number {
+    return this.sim.height;
+  }
+
+  /** Apoya la herramienta en (x, y) (texels). La usan el puntero y la pintura en vivo. */
+  press(x: number, y: number): void {
+    if (this.settings.tool === 'fill') {
+      this.onTap?.(x, y);
+      return;
+    }
+    if (this.settings.tool === 'drop') {
+      // Gotero: una gota por toque (más grande que el pincel y con más agua y pigmento).
+      const { radius, pigment, load } = this.settings;
+      this.sim.drop(x, y, radius * 1.3 * this.sim.height, DROP_WATER, pigment, load * 6);
+      return;
+    }
+    this.down = true;
+    this.path = [{ x, y }];
+  }
+
+  /** Mueve la herramienta apoyada. */
+  drag(x: number, y: number): void {
+    if (this.down) this.path.push({ x, y });
+  }
+
+  release(): void {
+    this.down = false;
   }
 
   private toTexel(e: PointerEvent): Pt {

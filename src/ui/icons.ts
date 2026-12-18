@@ -99,6 +99,11 @@ export const ICONS = {
     from: '#ffb347', to: '#ff4e50', back: SQUARE,
     glyph: '<path d="M19.5 20 v13"/><path d="M14 28 l5.5 5.5 l5.5 -5.5"/><path d="M12 38 h15"/>',
   }),
+  draw: glassIcon({
+    from: '#ffd86b', to: '#ff5fa2', back: SQUARE,
+    // Varita con destellos: la app pinta sola.
+    glyph: '<path d="M12 37 L23 26"/><path d="M25.5 18.5 l1.2 3.3 l3.3 1.2 l-3.3 1.2 l-1.2 3.3 l-1.2 -3.3 l-3.3 -1.2 l3.3 -1.2z" fill="#fff" stroke-width="1.4"/><path d="M14 21 v4"/><path d="M12 23 h4"/>',
+  }),
   help: glassIcon({
     from: '#c79bff', to: '#7a3cff', back: BLOB,
     glyph: '<path d="M15.5 25 a4 4 0 1 1 6 3.5 c-1.5 1 -2 1.8 -2 3.5"/><circle cx="19.5" cy="36.5" r="0.5"/>',

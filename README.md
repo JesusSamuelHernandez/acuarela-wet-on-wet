@@ -18,6 +18,8 @@ Simulador de acuarela en el navegador (WebGL2 + TypeScript + Vite). El agua, el 
 
 Una barra de iconos de vidrio a la izquierda: herramientas (pincel, pluma, gotero, relleno), secado, mojar la hoja, hoja nueva, descargar y ayuda. Los iconos con opciones despliegan una tarjeta junto a ellos (se cierra con otro clic, Escape o tocando la hoja). Los colores flotan en una bandeja siempre visible (a la derecha; abajo en el celular): agua limpia, la paleta elegida y cualquier color. Arriba a la izquierda se ve la herramienta activa y con qué pinta; arriba a la derecha, cuánta hoja está mojada y cuánta agua tiene (100% = una pasada de «Mojar la hoja», 200% = dos…). El papel y el flujo del agua quedan fijos (las teclas 1-3 aún cambian el papel).
 
+**Dibújame algo** (la varita de la barra): la app pinta en vivo una obra del catálogo usando sus propios botones y pinceles, como en un video. Se puede pausar, acelerar o terminar y seguir pintando encima. También con `?pintar=sol` o `?pintar=otono` (`&v=2`, al doble de velocidad). Cómo añadir pinturas: [docs/pinturas.md](docs/pinturas.md).
+
 ## Física
 
 - **Agua «película»** (por defecto): el agua de la pincelada se queda donde se puso, avanza con un frente nítido que sigue el grano del papel y se seca desde las orillas. Ver [docs/fisica/agua_pelicula.md](docs/fisica/agua_pelicula.md).
