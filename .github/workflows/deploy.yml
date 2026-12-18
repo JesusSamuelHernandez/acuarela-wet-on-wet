@@ -1,13 +1,13 @@
 # Prueba, compila y publica la app en GitHub Pages.
 # - main se publica en la raíz del sitio.
-# - La rama experimental color-espectral (si existe) se publica en /color-espectral/ para compararla.
-# Cualquiera de las dos ramas dispara la publicación de ambas. Si la rama experimental falla, main se
-# publica igual (sin la vista previa).
+# - Cada rama experimental de PREVIEW_BRANCHES (si existe) se publica en /<rama>/ para compararla.
+# Cualquiera de estas ramas dispara la publicación de todas. Si una experimental falla, el resto se
+# publica igual (sin esa vista previa).
 name: Publicar en GitHub Pages
 
 on:
   push:
-    branches: [main, color-espectral]
+    branches: [main, color-espectral, dibujame-algo]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  PREVIEW_BRANCH: color-espectral
+  PREVIEW_BRANCHES: color-espectral dibujame-algo
 
 jobs:
   build:
@@ -42,29 +42,18 @@ jobs:
           npm test
           npm run build
 
-      - name: ¿Existe la rama experimental?
-        id: preview
+      - name: Ramas experimentales · prueba y compila en /<rama>/
         working-directory: main
         run: |
-          if git ls-remote --exit-code --heads origin "$PREVIEW_BRANCH" > /dev/null; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/checkout@v4
-        if: steps.preview.outputs.exists == 'true'
-        with:
-          ref: ${{ env.PREVIEW_BRANCH }}
-          path: preview
-      - name: Rama experimental · prueba y compila en /color-espectral/
-        if: steps.preview.outputs.exists == 'true'
-        continue-on-error: true
-        working-directory: preview
-        run: |
-          npm ci
-          npm test
-          npm run build
-          cp -r dist "../main/dist/$PREVIEW_BRANCH"
+          for b in $PREVIEW_BRANCHES; do
+            git fetch --depth=1 origin "$b" || { echo "::warning::no existe la rama $b"; continue; }
+            git worktree add --detach "../preview-$b" FETCH_HEAD
+            if (cd "../preview-$b" && npm ci && npm test && npm run build); then
+              cp -r "../preview-$b/dist" "dist/$b"
+            else
+              echo "::warning::falló la vista previa de $b"
+            fi
+          done
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
