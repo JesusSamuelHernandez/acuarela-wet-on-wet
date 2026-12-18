@@ -1,77 +1,112 @@
 import type { ToolKind } from '../tools/waterBrush';
+import { lighten } from './icons';
 
 /**
- * Cursores de las herramientas (SVG de 32×32 con contorno blanco para verse sobre papel y pintura).
- * El punto activo está en la punta de cada herramienta. `color` = color cargado (CSS) o null = agua.
+ * Cursores de vidrio, con el mismo lenguaje que los iconos de la barra: cuerpo con degradado del color
+ * de la herramienta, brillo blanco translúcido, borde claro y un resplandor suave del mismo color. Un
+ * halo blanco los separa de la pintura. Lo que lleva la herramienta (agua limpia o el color cargado) se
+ * ve en la punta como vidrio teñido. SVG de 44×44; el punto activo es la punta, abajo a la izquierda.
  */
-const OUTLINE = 'stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+const SIZE = 44;
+const WATER = '#8fc8f2';
 const INK = '#2f2d2a';
-const WATER = '#5b9bd5';
 
-/** Gota de agua (contorno) o punto de color, el indicador de lo que lleva la herramienta. */
-function badge(color: string | null, cx: number, cy: number): string {
-  if (!color) {
-    const d = `M${cx} ${cy - 6} C${cx + 4} ${cy - 1} ${cx + 5} ${cy + 1} ${cx + 5} ${cy + 3} A5 5 0 0 1 ${cx - 5} ${cy + 3} C${cx - 5} ${cy + 1} ${cx - 4} ${cy - 1} ${cx} ${cy - 6}Z`;
-    return `<path d="${d}" fill="#fff" ${OUTLINE}/><path d="${d}" fill="#dcecfa" stroke="${WATER}" stroke-width="1.6"/>`;
-  }
-  return `<circle cx="${cx}" cy="${cy}" r="5.5" fill="${color}" ${OUTLINE}/><circle cx="${cx}" cy="${cy}" r="5.5" fill="${color}" stroke="${INK}" stroke-width="1"/>`;
+interface Tool {
+  from: string;
+  to: string;
+}
+const TOOLS: Record<ToolKind, Tool> = {
+  brush: { from: '#ff6fd8', to: '#6a5cff' },
+  pen: { from: '#7f8cff', to: '#1e2a78' },
+  drop: { from: '#5fe0ff', to: '#2a6bff' },
+  fill: { from: '#8ef0b0', to: '#1fae6a' },
+};
+
+/** Definiciones comunes: degradado del cuerpo, brillo, degradado del contenido y resplandor. */
+function defs(t: Tool, content: string): string {
+  return `<defs>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.from}"/><stop offset="1" stop-color="${t.to}"/></linearGradient>
+<linearGradient id="v" x1="0" y1="0" x2="0.7" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.75"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="p" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="${lighten(content, 0.55)}"/><stop offset="0.6" stop-color="${content}"/><stop offset="1" stop-color="${content}"/></radialGradient>
+<filter id="s" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.6" flood-color="${t.to}" flood-opacity="0.55"/></filter>
+</defs>`;
 }
 
-function brush(color: string | null): string {
-  const tip = color ?? '#e9f2fb';
-  const shape = (extra: string): string =>
-    `<path d="M29 3 L17 15" ${extra}/>` +
-    `<path d="M3 29 C3 24 7 18 12 16 L16 20 C14 25 8 29 3 29Z" ${extra}/>` +
-    `<path d="M12 16 L17 14 L18 15 L16 20Z" ${extra}/>`;
+/** Pieza de vidrio: halo blanco (contraste sobre la pintura), cuerpo con `fill`, brillo y borde claro. */
+function glass(d: string, fill: string, opacity = 0.92): string {
   return (
-    shape(`fill="#fff" ${OUTLINE}`) +
-    `<path d="M29 3 L17 15" stroke="#8a5a34" stroke-width="3.4" stroke-linecap="round"/>` +
-    `<path d="M12 16 L17 14 L18 15 L16 20Z" fill="#b9b4aa" stroke="${INK}" stroke-width="1"/>` +
-    `<path d="M3 29 C3 24 7 18 12 16 L16 20 C14 25 8 29 3 29Z" fill="${tip}" stroke="${INK}" stroke-width="1"/>` +
-    badge(color, 24, 23)
+    `<path d="${d}" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="3.2" stroke-linejoin="round"/>` +
+    `<path d="${d}" fill="${fill}" fill-opacity="${opacity}"/>` +
+    `<path d="${d}" fill="url(#v)" stroke="#fff" stroke-opacity="0.85" stroke-width="1" stroke-linejoin="round"/>`
+  );
+}
+
+/** Mango redondeado de vidrio (un trazo grueso con brillo). */
+function handle(x1: number, y1: number, x2: number, y2: number, w: number): string {
+  const line = `M${x1} ${y1} L${x2} ${y2}`;
+  return (
+    `<path d="${line}" stroke="#fff" stroke-opacity="0.9" stroke-width="${w + 3.2}" stroke-linecap="round"/>` +
+    `<path d="${line}" stroke="url(#g)" stroke-width="${w}" stroke-linecap="round"/>` +
+    `<path d="M${x1 - 1} ${y1 - 1} L${x2 - 1} ${y2 - 1}" stroke="#fff" stroke-opacity="0.55" stroke-width="${w * 0.3}" stroke-linecap="round"/>`
+  );
+}
+
+function brush(): string {
+  return (
+    handle(39, 5, 24, 20, 5) +
+    glass('M16 21 L22 17 L27 22 L23 28 Z', 'url(#g)') +
+    glass('M4 40 C4 33 9 26 16 23 L21 28 C18 35 11 40 4 40Z', 'url(#p)', 0.95) +
+    // Reflejo en las cerdas cargadas.
+    '<path d="M8 36 C9 32 12 28 15 26.5" fill="none" stroke="#fff" stroke-opacity="0.8" stroke-width="1.4" stroke-linecap="round"/>'
   );
 }
 
 function pen(): string {
-  const nib = 'M3 29 L7 18 L19 6 L26 13 L14 25 Z';
   return (
-    `<path d="${nib}" fill="#fff" ${OUTLINE}/>` +
-    `<path d="M19 6 L23 2 L30 9 L26 13Z" fill="#fff" ${OUTLINE}/>` +
-    `<path d="M19 6 L23 2 L30 9 L26 13Z" fill="${INK}"/>` +
-    `<path d="${nib}" fill="#c9a24a" stroke="${INK}" stroke-width="1"/>` +
-    `<path d="M3 29 L11 21" stroke="${INK}" stroke-width="1.2"/><circle cx="12" cy="20" r="1.6" fill="${INK}"/>`
+    glass('M25 11 L30 6 L38 14 L33 19 Z', 'url(#g)') +
+    glass('M4 40 L9 27 L25 11 L33 19 L17 35 Z', 'url(#g)') +
+    '<path d="M4 40 L14 30" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>' +
+    '<circle cx="15.5" cy="28.5" r="2" fill="#fff"/>'
   );
 }
 
-function dropper(color: string | null): string {
-  const liquid = color ?? WATER;
-  const tube = 'M3 29 L5 23 L19 9 L23 13 L9 27 Z';
+function dropper(): string {
+  const tube = 'M4 40 L7 32 L26 13 L31 18 L12 37 Z';
   return (
-    `<path d="${tube}" fill="#fff" ${OUTLINE}/>` +
-    `<circle cx="25" cy="7" r="5" fill="#fff" ${OUTLINE}/>` +
-    `<path d="${tube}" fill="#eef3f6" stroke="${INK}" stroke-width="1"/>` +
-    `<path d="M3 29 L5 23 L11 17 L15 21 L9 27Z" fill="${liquid}"/>` +
-    `<path d="M17 11 L21 15" stroke="${INK}" stroke-width="2.4"/>` +
-    `<circle cx="25" cy="7" r="5" fill="#d8573f" stroke="${INK}" stroke-width="1"/>`
+    glass(tube, '#ffffff', 0.35) +
+    '<path d="M4 40 L7 32 L15 24 L20 29 L12 37 Z" fill="url(#p)" fill-opacity="0.95"/>' +
+    `<path d="${tube}" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="1" stroke-linejoin="round"/>` +
+    glass('M24 11 L33 20 L36 17 L27 8 Z', 'url(#g)') +
+    glass('M28 7 A7 7 0 1 1 37 16 Z', 'url(#g)') +
+    '<path d="M8 35 L13 30" stroke="#fff" stroke-opacity="0.8" stroke-width="1.3" stroke-linecap="round"/>'
   );
 }
 
-function bucket(color: string | null): string {
-  const paint = color ?? WATER;
-  const body = 'M11 9 L23 9 L21 25 L13 25 Z';
+function bucket(): string {
+  // Cubo inclinado con la boca hacia abajo a la izquierda, asa arriba y el contenido asomando.
+  const pour = 'M13 23 C9 26 6 30 5.5 35';
   return (
-    `<path d="${body}" fill="#fff" ${OUTLINE} transform="rotate(-30 17 17)"/>` +
-    `<path d="M11 9 C6 11 3 17 4 26" fill="none" ${OUTLINE}/>` +
-    `<path d="${body}" fill="#cfd5da" stroke="${INK}" stroke-width="1" transform="rotate(-30 17 17)"/>` +
-    `<path d="M11 9 C6 11 3 17 4 26" fill="none" stroke="${paint}" stroke-width="3" stroke-linecap="round"/>` +
-    `<circle cx="4" cy="27" r="2.4" fill="${paint}" stroke="${INK}" stroke-width="0.8"/>`
+    '<path d="M25 8 C30 -1 43 6 36 18" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="4.6" stroke-linecap="round"/>' +
+    '<path d="M25 8 C30 -1 43 6 36 18" fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round"/>' +
+    glass('M9 16 L22 30 L36 19 L25 7 Z', 'url(#g)') +
+    '<ellipse cx="15.5" cy="23" rx="9.4" ry="3" transform="rotate(47 15.5 23)" fill="url(#p)" stroke="#fff" stroke-width="1.6"/>' +
+    // Chorro del contenido hasta la punta.
+    `<path d="${pour}" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="5.6" stroke-linecap="round"/>` +
+    `<path d="${pour}" fill="none" stroke="url(#p)" stroke-width="3.2" stroke-linecap="round"/>` +
+    glass('M5 35 C3 37.5 2.5 39 2.5 40 A2.5 2.5 0 0 0 7.5 40 C7.5 39 7 37.5 5 35 Z', 'url(#p)', 0.95)
   );
 }
 
-/** Valor CSS de `cursor` para la herramienta, con el color que lleva (null = agua limpia). */
+/** El SVG del cursor de la herramienta, con el color que lleva (null = agua limpia). */
+export function toolCursorSvg(tool: ToolKind, color: string | null): string {
+  const content = tool === 'pen' ? INK : color ?? WATER;
+  const body = tool === 'pen' ? pen() : tool === 'drop' ? dropper() : tool === 'fill' ? bucket() : brush();
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">` +
+    `${defs(TOOLS[tool], content)}<g filter="url(#s)">${body}</g></svg>`;
+}
+
+/** Valor CSS de `cursor` para la herramienta. */
 export function toolCursor(tool: ToolKind, color: string | null): string {
-  const body = tool === 'pen' ? pen() : tool === 'drop' ? dropper(color) : tool === 'fill' ? bucket(color) : brush(color);
-  const hot = tool === 'fill' ? [4, 27] : [3, 29];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${body}</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${hot[0]} ${hot[1]}, crosshair`;
+  const hot = tool === 'fill' ? [5, 41] : [4, 40];
+  return `url("data:image/svg+xml,${encodeURIComponent(toolCursorSvg(tool, color))}") ${hot[0]} ${hot[1]}, crosshair`;
 }

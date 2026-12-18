@@ -170,3 +170,6 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 - `ToolBadge` (src/ui/toolBadge.ts): herramienta activa + color/agua/tinta + «tocar», arriba a la izquierda.
 - WetnessMeter mide `amount` (canal alfa) = agua media en unidades de WET_ALL_DEPTH (0.02), tope 8 por muestra; WetBadge muestra 100%/200%/… con pulso al subir. Verificado: ?mojar=2 → 200% estable tras 600 sub-pasos.
 - `?mojar=N`: N pasadas de Mojar al arrancar.
+
+## Cursores de vidrio (2026-12-18)
+- `src/ui/cursors.ts` reescrito: cursores SVG 44×44 con el estilo de los iconos (degradado de la herramienta, brillo, borde blanco, resplandor). El contenido (agua/color/tinta) tiñe la punta. Punto activo en la punta (4,40; cubo 5,41). `toolCursorSvg` para muestras.
