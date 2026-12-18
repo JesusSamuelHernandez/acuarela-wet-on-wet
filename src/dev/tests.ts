@@ -7,6 +7,7 @@ import { ShallowWater } from '../sim/shallowWater';
 import type { WaterSim } from '../sim/water';
 import type { SimStats } from '../sim/stats';
 import type { Watercolor } from '../sim/watercolor';
+import { FillTool } from '../tools/fill';
 import { SCENES, touch, wetCircle } from './scenes';
 
 export interface TestApi {
@@ -878,4 +879,64 @@ export function runSpreadTest(api: TestApi): Record<string, unknown> {
     out[`x${n}`] = { rms: +Math.sqrt(smr2 / sm).toFixed(2), r10: +r10.toFixed(1), masa: +sm.toFixed(3) };
   }
   return out;
+}
+
+/**
+ * Líquido de enmascarar (?test=mask): reserva un trazo, moja toda la hoja, pinta encima con pincel,
+ * gotero, pluma y relleno, seca y retira. Bajo el líquido no debe quedar pigmento, tinta ni agua en
+ * ningún momento; fuera, la masa inyectada debe conservarse; y tras retirarlo se puede pintar ahí.
+ */
+export function runMaskTest(api: TestApi): Record<string, unknown> {
+  const { sim, wc } = api;
+  const hansa = wc.useColor(PALETTE.find((d) => d.id === 'hansa')!);
+  const W = wc.width, H = wc.height, cx = W / 2, cy = H / 2, r = 0.03 * H;
+  wc.clear();
+  wc.gum.stroke(cx - 60, cy, cx + 60, cy, r);
+  const mask = wc.gum.readBack();
+  const inside = (f: (i: number) => number): number => {
+    let m = 0;
+    for (let i = 0; i < mask.length; i++) if (mask[i] === 255) m = Math.max(m, f(i));
+    return m;
+  };
+  const measure = (): { agua: number; pigmento: number; tinta: number; total: number } => {
+    const w = sim.readBack(), { g, d } = wc.pigments.readBack(), k = wc.ink.readBack();
+    let total = 0;
+    for (let i = 0; i < W * H; i++) total += g[i * 4] + d[i * 4];
+    return {
+      agua: inside((i) => w[i * 4]), pigmento: inside((i) => g[i * 4] + d[i * 4]),
+      tinta: inside((i) => k.g[i * 4] + k.d[i * 4]), total,
+    };
+  };
+  sim.params.dryRate = 0;
+  for (let i = 0; i < 3; i++) wc.wetAll();
+  for (let i = 0; i < 20; i++) wc.paint(cx, cy - 100, cx, cy + 100, 0.06 * H, 0.03, hansa, 0.01, [0, 0.3]);
+  wc.drop(cx + 50, cy + 20, 0.04 * H, 0.4, hansa, 0.05, rng(3));
+  for (let i = 0; i < 5; i++) wc.pen(cx - 40, cy - 40, cx - 40, cy + 40, 2, 0.05);
+  const start = measure();
+  const fill = new FillTool(api.gl, wc);
+  wc.step(1200);
+  const wet = measure();
+  sim.dryNow();
+  wc.step(1200);
+  const dry = measure();
+  // Relleno fuera y sobre el líquido (este último no debe hacer nada).
+  fill.start(10, 10, 0.03, hansa, 0.02);
+  while (fill.active) { fill.update(); wc.step(); }
+  const filled = measure();
+  fill.start(cx, cy, 0.03, hansa, 0.02);
+  while (fill.active) { fill.update(); wc.step(); }
+  const onGum = measure();
+  sim.dryNow();
+  wc.step(1200);
+  wc.gum.clear();
+  const removed = measure();
+  wc.paint(cx, cy, cx, cy, r, 0.03, hansa, 0.01);
+  const repaint = measure();
+  const clean = [start, wet, dry, filled, onGum, removed].every((m) => m.agua === 0 && m.pigmento === 0 && m.tinta === 0);
+  const deriva = Math.abs(dry.total - start.total) / start.total;
+  return {
+    ok: clean && deriva < 0.005 && filled.total > dry.total * 1.5 && onGum.total - filled.total < 1e-3 * filled.total && repaint.pigmento > 0.005,
+    limpio: clean, deriva, celdas: mask.filter((v) => v === 255).length,
+    start, wet, dry, filled, onGum, removed, repaint,
+  };
 }

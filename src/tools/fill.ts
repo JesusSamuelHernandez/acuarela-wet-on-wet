@@ -53,6 +53,8 @@ export class FillTool {
     const cx = Math.min(Math.max(Math.floor(x), 0), W - 1);
     const cy = Math.min(Math.max(Math.floor(y), 0), H - 1);
     const mass = this.wc.massPerCell(INK_WEIGHT);
+    // El líquido de enmascarar también encierra la zona.
+    if (this.wc.gum.used) this.wc.gum.readBack().forEach((g, i) => { if (g > 127) mass[i] = Infinity; });
     const wall = mass[cy * W + cx] + WALL_MARGIN * FULL_STRENGTH_MASS;
     const dist = shortestPaths(mass, wall, W, H, cy * W + cx);
     let maxDist = 0;

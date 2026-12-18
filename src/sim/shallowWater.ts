@@ -1,6 +1,7 @@
 import { FullscreenQuad, PingPong, readTarget, RenderTarget, rgba16f, rgba32f } from '../gl/framebuffer';
 import { Program } from '../gl/program';
 import type { Paper } from '../paper/paper';
+import type { GumMask } from './gumMask';
 import { DEFAULT_WATER_PARAMS, flowScaled, type WaterParams } from './params';
 import { ADV_FRAG, DRY_FRAG, FILL_WATER_FRAG, INJECT_FRAG, MASK_FRAG, VEL_FRAG } from './shaders';
 import { computeStats, type SimStats } from './stats';
@@ -29,6 +30,7 @@ export class ShallowWater implements WaterSim {
   readonly height: number;
   /** Si se asigna, el pigmento disuelto hace el agua más densa (ver VEL_FRAG). */
   density: DensitySource | null = null;
+  gum: GumMask | null = null;
 
   private readonly inject_: Program;
   private readonly fill_: Program;

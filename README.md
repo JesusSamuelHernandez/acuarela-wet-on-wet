@@ -9,14 +9,15 @@ Simulador de acuarela en el navegador (WebGL2 + TypeScript + Vite). El agua, el 
 - **Pluma fuente** (F) con tinta china: línea nítida en seco, se abre en lo mojado.
 - **Gotero** (G): una gota cargada de agua (con el color elegido o limpia) que conserva su cúpula, empuja el agua y salpica gotitas; sobre papel seco su borde queda anclado.
 - **Relleno** (R): toca una zona cerrada y se llena con un lavado.
-- **Mojar la hoja** (M), **secar ya** (S), **limpiar** (C) y **descargar PNG** (P).
+- **Enmascarar** (E): pon líquido donde el papel deba quedar blanco, pinta encima, seca y retíralo (Q).
+- **Mojar la hoja** (M), **secar ya** (S), **limpiar** (C) y **descargar PNG** (P), enmarcado en una tarjeta con título y fecha.
 - La hoja abre mojada y no se seca sola: todo queda húmedo hasta «Secar ya» (S), salvo que se active «Secado natural».
 - Controles de flujo del agua, secado natural y su velocidad, tipo, rugosidad y grano del papel.
 - Cuanta más agua tiene la hoja, más lejos viaja el pigmento (mojar varias veces abre más las manchas).
 
 ## Interfaz
 
-Una barra de iconos de vidrio a la izquierda: herramientas (pincel, pluma, gotero, relleno), secado, mojar la hoja, hoja nueva, descargar y ayuda. Los iconos con opciones despliegan una tarjeta junto a ellos (se cierra con otro clic, Escape o tocando la hoja). Los colores flotan en una bandeja siempre visible (a la derecha; abajo en el celular): agua limpia, la paleta elegida y cualquier color. Arriba a la izquierda se ve la herramienta activa y con qué pinta; arriba a la derecha, cuánta hoja está mojada y cuánta agua tiene (100% = una pasada de «Mojar la hoja», 200% = dos…). El papel y el flujo del agua quedan fijos (las teclas 1-3 aún cambian el papel).
+Una barra de iconos de vidrio a la izquierda: herramientas (pincel, pluma, gotero, relleno, enmascarar), secado, mojar la hoja, hoja nueva, descargar y ayuda. Los iconos con opciones despliegan una tarjeta junto a ellos (se cierra con otro clic, Escape o tocando la hoja). Los colores flotan en una bandeja siempre visible (a la derecha; abajo en el celular): agua limpia, la paleta elegida y cualquier color. Arriba a la izquierda se ve la herramienta activa y con qué pinta; arriba a la derecha, cuánta hoja está mojada y cuánta agua tiene (100% = una pasada de «Mojar la hoja», 200% = dos…). El papel y el flujo del agua quedan fijos (las teclas 1-3 aún cambian el papel).
 
 **Dibújame algo** (la varita de la barra): la app pinta en vivo una obra del catálogo usando sus propios botones y pinceles, como en un video. Se puede pausar, acelerar o terminar y seguir pintando encima. También con `?pintar=sol` o `?pintar=otono` (`&v=2`, al doble de velocidad). Cómo añadir pinturas: [docs/pinturas.md](docs/pinturas.md).
 
@@ -38,7 +39,7 @@ npm run build    # sitio estático en dist/
 
 Cada push a `main` se publica en GitHub Pages con `.github/workflows/deploy.yml`.
 
-Modos de depuración por URL: `?demo=palette|touch|ink|strokes|bloom|…`, `?test=colors`, `?test=pigment|edges`, `?res=384`, `?o=param:valor`.
+Modos de depuración por URL: `?demo=palette|touch|ink|strokes|bloom|…`, `?test=colors`, `?test=pigment|edges|mask`, `?res=384`, `?o=param:valor`.
 
 ## Créditos
 

@@ -38,4 +38,4 @@ Los puntos son fracciones de la hoja `[u, v]`, con `v` desde arriba. `yield` dej
 - **Mezclas:** poner el segundo color mientras el primero sigue mojado; el naranja del otoño es rojo sobre amarillo húmedo.
 - **Detalle (hojas, pinos, ramas):** pincel fino (0,006-0,01) casi seco (agua 0,003-0,008) y carga alta.
 - **Evitar:** manchas pequeñas y aguadas sobre pintura seca; dejan un cerco oscuro y parecen pegadas.
-- **Blancos:** no hay pintura blanca ni líquido de enmascarar; hay que dejar el papel sin pintar.
+- **Blancos:** no hay pintura blanca. Se deja el papel sin pintar o se reserva con **Enmascarar** (las dos pinturas actuales son anteriores y no lo usan). Al usarlo en un guion, añadir `'Enmascarar'` a las etiquetas válidas de `paintings.test.ts`, secar antes de retirar y dar un clic visible en «Retirar máscara».

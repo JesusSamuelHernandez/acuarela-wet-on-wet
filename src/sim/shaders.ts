@@ -1,3 +1,5 @@
+import { GUM_GLSL } from './gumShaders';
+
 /**
  * Pasadas GLSL del agua poco profunda.
  * Estado (uSrc):  r = w altura de agua, g = u, b = v velocidad (texel/paso), a = s saturación del papel.
@@ -55,7 +57,7 @@ float openFace(float wa, float wb, float ha, float hb, float sb, ivec2 qb) {
 `;
 
 /** Inyección del pincel: cápsula a→b con caída suave; satura en wcap. */
-export const INJECT_FRAG = HEADER + /* glsl */ `
+export const INJECT_FRAG = HEADER + GUM_GLSL + /* glsl */ `
 uniform vec2 uA;
 uniform vec2 uB;
 uniform float uR;
@@ -72,7 +74,7 @@ void main() {
   float t = len2 > 0.0 ? clamp(dot(gl_FragCoord.xy - uA, ab) / len2, 0.0, 1.0) : 0.0;
   vec2 rel = gl_FragCoord.xy - (uA + ab * t);
   float d = length(rel);
-  float f = 1.0 - smoothstep(0.0, uR, d);
+  float f = (1.0 - smoothstep(0.0, uR, d)) * (1.0 - gum(ivec2(gl_FragCoord.xy)));
   // El pincel que se mueve sobre agua la arrastra consigo: solo donde ya había agua (en seco no hay
   // fluido que empujar, el agua nueva sale con la velocidad del pincel al mezclarse en el paso siguiente).
   if (s.r > uWmin) s.gb = mix(s.gb, uDrag, uKDrag * f);
@@ -84,7 +86,7 @@ void main() {
 `;
 
 /** Relleno: añade agua donde pasa el frente del lavado (ver PIG_FILL_FRAG); satura en wcap. */
-export const FILL_WATER_FRAG = HEADER + /* glsl */ `
+export const FILL_WATER_FRAG = HEADER + GUM_GLSL + /* glsl */ `
 uniform highp sampler2D uField;
 uniform float uFrom, uTo, uWidth, uQ, uWcap;
 float ramp(float x) { return smoothstep(0.0, 1.0, clamp(x / uWidth, 0.0, 1.0)); }
@@ -93,6 +95,7 @@ void main() {
   vec4 s = S(p);
   float d = texelFetch(uField, p, 0).r;
   float f = d < 0.0 ? 0.0 : ramp(uTo - d) - ramp(uFrom - d);
+  f *= 1.0 - gum(p);
   s.r = min(s.r + uQ * f, max(s.r, uWcap));
   outColor = s;
 }

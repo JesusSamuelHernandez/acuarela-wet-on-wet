@@ -1,7 +1,7 @@
 import './style.css';
 import { PALETTE_SETS } from './color/palettes';
 import { INK, pigmentFromColor, srgbToHex, swatchSrgb, type PigmentDef } from './color/pigments';
-import { toolCursor } from './ui/cursors';
+import { GUM, toolCursor } from './ui/cursors';
 import { PAINTINGS, type Painting } from './paintings';
 import { Performer } from './paintings/performer';
 import { Dock, type DockItem } from './ui/dock';
@@ -14,6 +14,7 @@ import { createGL, showUnsupported, UnsupportedError } from './gl/context';
 import { FullscreenQuad } from './gl/framebuffer';
 import { Paper } from './paper/paper';
 import { PAPER_PRESETS, type PaperKind } from './paper/presets';
+import { framePicture } from './render/frame';
 import { PaperView } from './render/paperView';
 import { WET_ALL_DEPTH, Watercolor } from './sim/watercolor';
 import { FillTool } from './tools/fill';
@@ -33,6 +34,8 @@ const APP_ROUGHNESS = 0.3;
 const APP_GRAIN = 2.5;
 /** La imagen descargada mide este múltiplo de la rejilla de simulación (512 de alto → 1024). */
 const EXPORT_SCALE = 2;
+/** Título del marco si no se escribe ninguno. */
+const DEFAULT_TITLE = 'Mi acuarela';
 
 /**
  * Ajusta el lienzo (= la hoja) al hueco de la mesa conservando la proporción. El búfer de dibujo
@@ -101,6 +104,10 @@ function main(): void {
     fill.cancel();
     wc.clear();
   };
+  const newSheet = (): void => {
+    clearSheet();
+    titleInput.value = '';
+  };
 
   // ?paper=rough&rough=1.5&grain=2: tipo de papel, rugosidad y tamaño de grano iniciales.
   const initial = params.get('paper');
@@ -116,7 +123,7 @@ function main(): void {
       paper,
       sim.state.read,
       layers(),
-      { wet, debug, wcap: sim.params.wcap },
+      { wet, debug, wcap: sim.params.wcap, gum: wc.gum.used ? wc.gum.target : null },
     );
 
   // Barra de iconos de vidrio: herramientas, acciones y grupos de opciones que se despliegan.
@@ -139,6 +146,8 @@ function main(): void {
   toolItems.set('pen', dock.item({ label: 'Pluma de tinta', key: 'F', icon: ICONS.pen, onClick: () => selectTool('pen') }));
   toolItems.set('drop', dock.item({ label: 'Gotero', key: 'G', icon: ICONS.drop, onClick: () => selectTool('drop') }));
   toolItems.set('fill', dock.item({ label: 'Relleno', key: 'R', icon: ICONS.fill, onClick: () => selectTool('fill') }));
+  const maskItem = dock.item({ label: 'Enmascarar', key: 'E', icon: ICONS.mask, popover: 'Enmascarar', onClick: () => selectTool('mask') });
+  toolItems.set('mask', maskItem);
 
   // Deslizador con etiqueta; `log` = escala logarítmica (para tasas). Devuelve un setter.
   const slider = (label: string, title: string, min: number, max: number, value: number,
@@ -186,6 +195,16 @@ function main(): void {
     updateCursor();
   };
   setTouch(false);
+
+  // Líquido de enmascarar: se pone donde el papel debe quedar blanco, se pinta encima y se retira.
+  pane(maskItem);
+  slider('Grosor', 'Grosor del trazo de líquido', 0.003, 0.06,
+    brush.settings.maskRadius, (v) => (brush.settings.maskRadius = v), true);
+  button('Retirar máscara · Q', 'Quita todo el líquido y deja ver el papel reservado', () => wc.gum.clear());
+  const maskHint = document.createElement('p');
+  maskHint.className = 'hint';
+  maskHint.textContent = 'Cubre lo que deba quedar blanco, pinta encima, seca la hoja y retira la máscara.';
+  bar.appendChild(maskHint);
 
   dock.separator();
 
@@ -260,6 +279,7 @@ function main(): void {
     pen: { name: 'Pluma de tinta', icon: ICONS.pen },
     drop: { name: 'Gotero', icon: ICONS.drop },
     fill: { name: 'Relleno', icon: ICONS.fill },
+    mask: { name: 'Enmascarar', icon: ICONS.mask },
   };
   updateCursor = (): void => {
     const sel = brush.settings.pigment;
@@ -268,6 +288,7 @@ function main(): void {
     canvas.style.cursor = toolCursor(tool, hex);
     const info = TOOL_INFO[tool];
     if (tool === 'pen') toolBadge.update(info.icon, info.name, 'Tinta negra', INK_HEX);
+    else if (tool === 'mask') toolBadge.update(info.icon, info.name, 'Reserva el blanco', GUM);
     else {
       const what = sel >= 0 ? wc.colors[sel].name : 'Agua limpia';
       toolBadge.update(info.icon, info.name, tool === 'brush' && touching ? `${what} · tocar` : what, hex);
@@ -320,15 +341,16 @@ function main(): void {
   dock.separator();
 
   /**
-   * Descarga la hoja como PNG, sin brillo ni oscurecido de humedad (como quedará seca) y al doble de
-   * la resolución de la simulación. Se redibuja a ese tamaño, se copia el búfer y se restaura.
+   * Descarga la hoja como PNG enmarcada (ver render/frame.ts), sin brillo de humedad ni máscara (como
+   * quedará seca) y al doble de la resolución de la simulación. Se redibuja a ese tamaño y se restaura.
    */
   const download = (): void => {
     canvas.width = gw * EXPORT_SCALE;
     canvas.height = gh * EXPORT_SCALE;
     view.draw(paper, sim.state.read, layers(),
       { wet: 0, debug: false, wcap: sim.params.wcap });
-    canvas.toBlob((blob) => {
+    const date = new Date().toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
+    framePicture(canvas, titleInput.value.trim() || DEFAULT_TITLE, date).toBlob((blob) => {
       if (!blob) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -339,8 +361,17 @@ function main(): void {
     fitSheet(canvas, desk);
   };
   dock.item({ label: 'Mojar la hoja (más agua cada vez)', key: 'M', icon: ICONS.wet, onClick: () => wc.wetAll() });
-  dock.item({ label: 'Hoja nueva', key: 'C', icon: ICONS.clear, onClick: clearSheet });
-  dock.item({ label: 'Descargar PNG', key: 'P', icon: ICONS.download, onClick: download });
+  dock.item({ label: 'Hoja nueva', key: 'C', icon: ICONS.clear, onClick: newSheet });
+  pane(dock.item({ label: 'Descargar', key: 'P', icon: ICONS.download, popover: 'Descargar enmarcada' }));
+  const titleInput = document.createElement('input');
+  titleInput.type = 'text';
+  titleInput.className = 'title-input';
+  titleInput.maxLength = 40;
+  titleInput.placeholder = DEFAULT_TITLE;
+  titleInput.setAttribute('aria-label', 'Título de la acuarela');
+  titleInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') download(); });
+  bar.appendChild(titleInput);
+  button('Descargar PNG · P', 'Guarda la acuarela en su marco, con el título y la fecha', download);
 
   // «Dibújame algo»: la app pinta en vivo una de las pinturas guardadas, en una hoja nueva.
   pane(dock.item({ label: 'Dibújame algo', icon: ICONS.draw, popover: 'Dibújame algo' }));
@@ -393,6 +424,7 @@ function main(): void {
     if (performer) return;
     dock.close();
     clearSheet();
+    titleInput.value = painting.name;
     setPaused(false);
     setNatural(false);
     if (touching) setTouch((touching = false));
@@ -425,6 +457,7 @@ function main(): void {
   hint.innerHTML =
     'Moja con <b>Agua</b> y toca con un pigmento en modo <b>Tocar</b>.<br>' +
     '<kbd>B</kbd> pincel · <kbd>F</kbd> pluma · <kbd>G</kbd> gotero · <kbd>R</kbd> relleno<br>' +
+    '<kbd>E</kbd> enmascarar · <kbd>Q</kbd> retirar la máscara<br>' +
     '<kbd>4</kbd> agua · <kbd>5</kbd> último color · <kbd>T</kbd> tocar · <kbd>1-3</kbd> papel<br>' +
     '<kbd>M</kbd> mojar la hoja · <kbd>S</kbd> secar · <kbd>C</kbd> hoja nueva · <kbd>P</kbd> descargar<br>' +
     '<kbd>W</kbd> ver humedad · <kbd>D</kbd> depurar · <kbd>espacio</kbd> pausa';
@@ -442,6 +475,7 @@ function main(): void {
   selectPigment(params.has('demo') ? 0 : -1);
 
   window.addEventListener('keydown', (e) => {
+    if (e.target === titleInput) return; // escribiendo el título
     const k = e.key.toLowerCase();
     if (performer) {
       // Mientras la app pinta, solo pausa y terminar.
@@ -457,11 +491,13 @@ function main(): void {
     }
     if (e.key === '4') selectPigment(-1); // 4 = agua
     if (e.key === '5' && lastColor >= 0) selectPigment(lastColor); // 5 = color actual
-    if (k === 'c') clearSheet();
+    if (k === 'c') newSheet();
     if (k === 'b') selectTool('brush');
     if (k === 'f') selectTool('pen');
     if (k === 'g') selectTool('drop');
     if (k === 'r') selectTool('fill');
+    if (k === 'e') selectTool('mask');
+    if (k === 'q') wc.gum.clear();
     if (k === 's') sim.dryNow();
     if (k === 'm') wc.wetAll();
     if (k === 'p') download();
@@ -496,7 +532,7 @@ function main(): void {
       const pre = document.createElement('pre');
       pre.id = 'result';
       try {
-        const { runTests, runDiag, runPigmentTests, runEdgeTests, runColorTests, runWetAllTest, runSpreadTest } = await import('./dev/tests');
+        const { runTests, runDiag, runPigmentTests, runEdgeTests, runColorTests, runWetAllTest, runSpreadTest, runMaskTest } = await import('./dev/tests');
         const mode = params.get('test');
         const result =
           mode === 'diag'
@@ -509,6 +545,8 @@ function main(): void {
                   ? runColorTests(api)
                   : mode === 'wetall'
                     ? runWetAllTest(api)
+                  : mode === 'mask'
+                    ? runMaskTest(api)
                   : mode === 'spread'
                     ? runSpreadTest(api)
                   : runTests(api);

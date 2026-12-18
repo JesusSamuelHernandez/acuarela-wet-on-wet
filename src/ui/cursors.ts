@@ -10,6 +10,8 @@ import { lighten } from './icons';
 const SIZE = 44;
 const WATER = '#8fc8f2';
 const INK = '#2f2d2a';
+/** Líquido de enmascarar. */
+export const GUM = '#8fbccb';
 
 interface Tool {
   from: string;
@@ -20,6 +22,7 @@ const TOOLS: Record<ToolKind, Tool> = {
   pen: { from: '#7f8cff', to: '#1e2a78' },
   drop: { from: '#5fe0ff', to: '#2a6bff' },
   fill: { from: '#8ef0b0', to: '#1fae6a' },
+  mask: { from: '#b9f0e4', to: '#2f8fa8' },
 };
 
 /** Definiciones comunes: degradado del cuerpo, brillo, degradado del contenido y resplandor. */
@@ -99,7 +102,7 @@ function bucket(): string {
 
 /** El SVG del cursor de la herramienta, con el color que lleva (null = agua limpia). */
 export function toolCursorSvg(tool: ToolKind, color: string | null): string {
-  const content = tool === 'pen' ? INK : color ?? WATER;
+  const content = tool === 'pen' ? INK : tool === 'mask' ? GUM : color ?? WATER;
   const body = tool === 'pen' ? pen() : tool === 'drop' ? dropper() : tool === 'fill' ? bucket() : brush();
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">` +
     `${defs(TOOLS[tool], content)}<g filter="url(#s)">${body}</g></svg>`;

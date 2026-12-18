@@ -90,6 +90,7 @@ export class SpectralPigmentField {
     this.bindG(p, 0);
     p.set2f('uA', ax, ay).set2f('uB', bx, by).set1f('uR', Math.max(r, 0.5));
     this.setMix(p, def, mass);
+    this.water.gum?.bind(p, 6);
     this.quad.pass(p, this.G.write);
     this.G.swap();
   }
@@ -103,6 +104,7 @@ export class SpectralPigmentField {
     gl.bindTexture(gl.TEXTURE_2D, field);
     p.set1i('uField', 5).set1f('uFrom', from).set1f('uTo', to).set1f('uWidth', width);
     this.setMix(p, def, mass);
+    this.water.gum?.bind(p, 6);
     this.quad.pass(p, this.G.write);
     this.G.swap();
   }

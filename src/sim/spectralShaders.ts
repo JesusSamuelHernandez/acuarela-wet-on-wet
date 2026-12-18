@@ -1,3 +1,4 @@
+import { GUM_GLSL } from './gumShaders';
 import { CONTACT_GLSL } from './shaders';
 
 /**
@@ -29,7 +30,7 @@ ivec2 clG(ivec2 p) { return clamp(p, ivec2(0), textureSize(uG0, 0) - 1); }
 `;
 
 /** Inyección del pincel: suma la mezcla uQ0..uQ2 (y su goma, = masa) con el perfil de la cápsula. */
-export const SP_INJECT_FRAG = HEADER + OUT4 + READ_G + /* glsl */ `
+export const SP_INJECT_FRAG = HEADER + OUT4 + READ_G + GUM_GLSL + /* glsl */ `
 uniform vec2 uA, uB;
 uniform float uR;
 uniform vec4 uQ0, uQ1, uQ2;
@@ -39,6 +40,7 @@ void main() {
   float len2 = dot(ab, ab);
   float t = len2 > 0.0 ? clamp(dot(gl_FragCoord.xy - uA, ab) / len2, 0.0, 1.0) : 0.0;
   float f = 1.0 - smoothstep(0.0, uR, length(gl_FragCoord.xy - (uA + ab * t)));
+  f *= 1.0 - gum(p);
   o0 = texelFetch(uG0, p, 0) + f * uQ0;
   o1 = texelFetch(uG1, p, 0) + f * uQ1;
   o2 = texelFetch(uG2, p, 0) + f * uQ2;
@@ -47,7 +49,7 @@ void main() {
 `;
 
 /** Relleno: como la inyección, donde el frente del lavado pasa entre uFrom y uTo (ver PIG_FILL_FRAG). */
-export const SP_FILL_FRAG = HEADER + OUT4 + READ_G + /* glsl */ `
+export const SP_FILL_FRAG = HEADER + OUT4 + READ_G + GUM_GLSL + /* glsl */ `
 uniform highp sampler2D uField;
 uniform float uFrom, uTo, uWidth;
 uniform vec4 uQ0, uQ1, uQ2;
@@ -56,6 +58,7 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   float d = texelFetch(uField, p, 0).r;
   float f = d < 0.0 ? 0.0 : ramp(uTo - d) - ramp(uFrom - d);
+  f *= 1.0 - gum(p);
   o0 = texelFetch(uG0, p, 0) + f * uQ0;
   o1 = texelFetch(uG1, p, 0) + f * uQ1;
   o2 = texelFetch(uG2, p, 0) + f * uQ2;

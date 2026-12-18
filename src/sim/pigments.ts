@@ -143,6 +143,7 @@ export class PigmentField {
       .set2f('uB', bx, by)
       .set1f('uR', Math.max(r, 0.5));
     this.gl.uniform3f(this.injectP.loc('uMass'), m[0], m[1], m[2]);
+    this.water.gum?.bind(this.injectP, 6);
     this.quad.pass(this.injectP, this.G.write, this.G.read);
     this.G.swap();
   }
@@ -157,6 +158,7 @@ export class PigmentField {
     gl.bindTexture(gl.TEXTURE_2D, field);
     this.fillP.set1i('uField', 5).set1f('uFrom', from).set1f('uTo', to).set1f('uWidth', width);
     gl.uniform3f(this.fillP.loc('uMass'), m[0], m[1], m[2]);
+    this.water.gum?.bind(this.fillP, 6);
     this.quad.pass(this.fillP, this.G.write, this.G.read);
     this.G.swap();
   }

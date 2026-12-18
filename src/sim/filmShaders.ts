@@ -1,3 +1,4 @@
+import { GUM_GLSL } from './gumShaders';
 import { HEADER } from './shaders';
 
 /**
@@ -109,7 +110,7 @@ void main() {
  * irregular que sigue el grano) y se seca de forma exponencial más una pérdida lineal (las capas
  * finas terminan de secarse). s = humedad del papel: recuerda dónde hubo agua y se va secando.
  */
-export const F_WATER_FRAG = HEADER + /* glsl */ `
+export const F_WATER_FRAG = HEADER + GUM_GLSL + /* glsl */ `
 uniform float uK, uAdv, uSpread, uGrain, uDecay, uLin, uWcut, uSDecay, uSCap, uWsp, uWpin, uPinBreak, uWcap;
 // Línea de contacto anclada: entre una celda mojada y una seca la cara solo se abre si la más mojada
 // supera uPinBreak (el ángulo de contacto se rompe). Así una gota o un trazo en seco conservan su borde.
@@ -118,6 +119,8 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec2 sz = vec2(textureSize(uSrc, 0));
   vec4 c = S(p);
+  // Bajo el líquido de enmascarar nunca hay agua: sin ella tampoco entra pigmento.
+  if (gum(p) > 0.5) { outColor = vec4(0.0, 0.0, 0.0, c.a * uSDecay); return; }
   // La cúpula de una gota no se deja arrastrar por los remolinos (la tensión superficial la mantiene).
   // Solo las gotas pasan de wcap: ni el pincel ni «Mojar la hoja» llegan ahí.
   float dome = smoothstep(uWcap, 1.3 * uWcap, c.r);
@@ -125,6 +128,13 @@ void main() {
   float w = texture(uSrc, xy / sz).r;
   float n1 = texture(uSrc, (xy + vec2(1.6, 0.0)) / sz).r, n2 = texture(uSrc, (xy - vec2(1.6, 0.0)) / sz).r;
   float n3 = texture(uSrc, (xy + vec2(0.0, 1.6)) / sz).r, n4 = texture(uSrc, (xy - vec2(0.0, 1.6)) / sz).r;
+  // La máscara es una pared: el agua no se pierde por ella.
+  if (uGumOn > 0.5) {
+    if (gum(ivec2(xy + vec2(1.6, 0.0))) > 0.5) n1 = w;
+    if (gum(ivec2(xy - vec2(1.6, 0.0))) > 0.5) n2 = w;
+    if (gum(ivec2(xy + vec2(0.0, 1.6))) > 0.5) n3 = w;
+    if (gum(ivec2(xy - vec2(0.0, 1.6))) > 0.5) n4 = w;
+  }
   float n = 0.25 * (n1 + n2 + n3 + n4);
   float flow = 0.25 * (open2(w, n1) * (n1 - w) + open2(w, n2) * (n2 - w)
                      + open2(w, n3) * (n3 - w) + open2(w, n4) * (n4 - w));

@@ -7,10 +7,10 @@ interface Pt {
 }
 
 /**
- * Pincel (agua y pigmento), pluma fuente (tinta china), gotero (una gota con salpicadura por toque)
- * o relleno (bote: un toque llena la zona).
+ * Pincel (agua y pigmento), pluma fuente (tinta china), gotero (una gota con salpicadura por toque),
+ * relleno (bote: un toque llena la zona) o líquido de enmascarar (reserva el blanco del papel).
  */
-export type ToolKind = 'brush' | 'pen' | 'drop' | 'fill';
+export type ToolKind = 'brush' | 'pen' | 'drop' | 'fill' | 'mask';
 
 export interface BrushSettings {
   tool: ToolKind;
@@ -25,6 +25,8 @@ export interface BrushSettings {
   /** Pluma: radio (fracción del alto) y tinta por inyección. */
   penRadius: number;
   penLoad: number;
+  /** Líquido de enmascarar: radio (fracción del alto). */
+  maskRadius: number;
 }
 
 /** Pincel normal (agua y pigmento en la proporción de siempre) y "tocar" (escurrido y cargado). */
@@ -44,7 +46,7 @@ const DROP_WATER = 0.4;
  */
 export class WaterBrush {
   settings: BrushSettings = {
-    tool: 'brush', radius: 0.025, pigment: -1, ...BRUSH_PRESETS.paint, penRadius: 0.003, penLoad: 0.05,
+    tool: 'brush', radius: 0.025, pigment: -1, ...BRUSH_PRESETS.paint, penRadius: 0.003, penLoad: 0.05, maskRadius: 0.01,
   };
   /** Con la herramienta de relleno, el toque (texels) se entrega aquí en vez de pintar. */
   onTap?: (x: number, y: number) => void;
@@ -120,7 +122,17 @@ export class WaterBrush {
       const n = MAX_SEGMENTS_PER_FRAME + 1;
       pts = Array.from({ length: n }, (_, i) => this.path[Math.round((i * (this.path.length - 1)) / (n - 1))]);
     }
-    const { radius, water, pigment, load, tool, penRadius, penLoad } = this.settings;
+    const { radius, water, pigment, load, tool, penRadius, penLoad, maskRadius } = this.settings;
+    if (tool === 'mask') {
+      const rm = maskRadius * this.sim.height;
+      const last = pts[pts.length - 1];
+      for (let i = 0; i < pts.length; i++) {
+        const b = pts[i + 1] ?? last;
+        this.sim.gum.stroke(pts[i].x, pts[i].y, b.x, b.y, rm);
+      }
+      this.path = this.down ? [last] : [];
+      return;
+    }
     if (tool === 'pen') {
       // Pluma: línea fina de tinta, sin agua. Quieta sigue soltando tinta (un punto se oscurece).
       const rp = Math.max(penRadius * this.sim.height, 0.75);

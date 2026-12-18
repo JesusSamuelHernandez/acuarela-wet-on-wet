@@ -1,6 +1,7 @@
 import { INK, PIGMENTS, type PigmentDef } from '../color/pigments';
 import type { FullscreenQuad } from '../gl/framebuffer';
 import type { Paper } from '../paper/paper';
+import { GumMask } from './gumMask';
 import { PigmentField } from './pigments';
 import { SpectralPigmentField } from './spectralPigments';
 import { FilmWater } from './filmWater';
@@ -23,6 +24,8 @@ export class Watercolor {
   readonly pigments: SpectralPigmentField;
   /** Tinta china de la pluma fuente (campo propio, un solo pigmento en el canal r). */
   readonly ink: PigmentField;
+  /** Líquido de enmascarar: reserva el papel donde está. */
+  readonly gum: GumMask;
   /** La tinta solo se simula si se ha usado desde el último `clear` (ahorra dos pasadas por sub-paso). */
   private inkUsed = false;
   /**
@@ -50,6 +53,8 @@ export class Watercolor {
     this.water = options.water === 'shallow'
       ? new ShallowWater(gl, quad, paper, options)
       : new FilmWater(gl, quad, paper, options);
+    this.gum = new GumMask(gl, quad, paper.width, paper.height);
+    this.water.gum = this.gum;
     const pf = options.pigmentFormat ?? options.format ?? 'half';
     this.colors = [...(options.pigments ?? PIGMENTS)];
     this.pigments = new SpectralPigmentField(gl, quad, paper, this.water, pf);
@@ -177,6 +182,7 @@ export class Watercolor {
     this.water.clear();
     this.pigments.clear();
     this.ink.clear();
+    this.gum.clear();
     this.inkUsed = false;
   }
 }

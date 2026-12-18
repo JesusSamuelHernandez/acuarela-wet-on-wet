@@ -1,6 +1,7 @@
 import type { PingPong, RenderTarget } from '../gl/framebuffer';
 import type { Program } from '../gl/program';
 import type { Paper } from '../paper/paper';
+import type { GumMask } from './gumMask';
 import type { WaterParams } from './params';
 import type { SimStats } from './stats';
 
@@ -32,6 +33,8 @@ export interface WaterSim {
   /** true = modelo de película (el pigmento usa movilidad suave y línea de marea). */
   readonly film: boolean;
   density: DensitySource | null;
+  /** Líquido de enmascarar (solo lo respeta del todo el modelo de película). */
+  gum: GumMask | null;
   clear(): void;
   setContactUniforms(program: Program, maskUnit: number): void;
   inject(ax: number, ay: number, bx: number, by: number, r: number, q: number, drag?: [number, number], radial?: number, cap?: number): void;

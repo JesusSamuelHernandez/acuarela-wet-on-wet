@@ -1,3 +1,4 @@
+import { GUM_GLSL } from './gumShaders';
 import { CONTACT_GLSL } from './shaders';
 
 /**
@@ -18,7 +19,7 @@ out vec4 outColor;
  * La masa NO depende de cuánta agua quepa: un pincel cargado que toca un charco lleno suelta su
  * pigmento igual (antes se escalaba con el Δw de la inyección de agua y sobre agua al tope no entraba).
  */
-export const PIG_INJECT_FRAG = HEADER + /* glsl */ `
+export const PIG_INJECT_FRAG = HEADER + GUM_GLSL + /* glsl */ `
 uniform sampler2D uSrc;    // G
 uniform vec2 uA;
 uniform vec2 uB;
@@ -31,7 +32,7 @@ void main() {
   float len2 = dot(ab, ab);
   float t = len2 > 0.0 ? clamp(dot(gl_FragCoord.xy - uA, ab) / len2, 0.0, 1.0) : 0.0;
   float d = length(gl_FragCoord.xy - (uA + ab * t));
-  float f = 1.0 - smoothstep(0.0, uR, d);
+  float f = (1.0 - smoothstep(0.0, uR, d)) * (1.0 - gum(p));
   // La goma (canal a) entra con el pigmento, en la misma cantidad que su masa.
   outColor = vec4(g.rgb + f * uMass, g.a + f * (uMass.r + uMass.g + uMass.b));
 }
@@ -42,7 +43,7 @@ void main() {
  * uField.r = distancia desde el punto tocado a través de la zona (−1 fuera). El frente es una rampa
  * de uWidth texels: sumando todos los frames, cada celda recibe exactamente una vez uMass.
  */
-export const PIG_FILL_FRAG = HEADER + /* glsl */ `
+export const PIG_FILL_FRAG = HEADER + GUM_GLSL + /* glsl */ `
 uniform sampler2D uSrc;    // G
 uniform highp sampler2D uField;
 uniform float uFrom, uTo, uWidth;
@@ -52,7 +53,7 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 g = texelFetch(uSrc, p, 0);
   float d = texelFetch(uField, p, 0).r;
-  float f = d < 0.0 ? 0.0 : ramp(uTo - d) - ramp(uFrom - d);
+  float f = d < 0.0 ? 0.0 : (ramp(uTo - d) - ramp(uFrom - d)) * (1.0 - gum(p));
   outColor = vec4(g.rgb + f * uMass, g.a + f * (uMass.r + uMass.g + uMass.b));
 }
 `;

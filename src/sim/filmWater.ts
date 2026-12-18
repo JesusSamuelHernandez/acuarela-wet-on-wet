@@ -4,6 +4,7 @@ import type { Paper } from '../paper/paper';
 import {
   F_CURL_FRAG, F_DIV_FRAG, F_GRAD_FRAG, F_JACOBI_FRAG, F_VEL_FRAG, F_VORT_FRAG, F_WATER_FRAG,
 } from './filmShaders';
+import type { GumMask } from './gumMask';
 import { DEFAULT_WATER_PARAMS, flowScaled, type WaterParams } from './params';
 import { FILL_WATER_FRAG, INJECT_FRAG, MASK_FRAG } from './shaders';
 import { computeStats, type SimStats } from './stats';
@@ -30,6 +31,7 @@ export class FilmWater implements WaterSim {
   readonly width: number;
   readonly height: number;
   density: DensitySource | null = null;
+  gum: GumMask | null = null;
   readonly mask: RenderTarget;
 
   private readonly maskTmp: RenderTarget;
@@ -138,6 +140,7 @@ export class FilmWater implements WaterSim {
       .set1f('uKDrag', m > 0 ? flowScaled(p).kDrag : 0)
       .set1f('uWmin', p.wmin)
       .set1f('uRadial', Math.min(radial, p.umax));
+    this.gum?.bind(this.injectP, 6);
     this.toState(this.injectP);
   }
 
@@ -153,6 +156,7 @@ export class FilmWater implements WaterSim {
       .set1f('uWidth', width)
       .set1f('uQ', q)
       .set1f('uWcap', this.params.wcap);
+    this.gum?.bind(this.fillP, 6);
     this.toState(this.fillP);
   }
 
@@ -242,6 +246,7 @@ export class FilmWater implements WaterSim {
         .set1f('uWcut', p.wmin * 0.2)
         .set1f('uSDecay', Math.exp(-dt * p.e0 * p.eS / Math.max(p.sCap, 1e-6)))
         .set1f('uSCap', p.sCap);
+      this.gum?.bind(this.waterP, 6);
       this.toState(this.waterP);
       hooks.afterDry?.(k);
     }

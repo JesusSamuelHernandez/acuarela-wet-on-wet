@@ -181,4 +181,11 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 - Pruebas rapidas: Chrome headless con `--use-angle=d3d11` usa la GPU real (~20x mas rapido que swiftshader).
 - Segunda pintura: `src/paintings/otono.ts`, `?pintar=otono`; velocidad con `&v=N`. Tecnica: copa mojado sobre mojado + hojas con pincel casi seco (los racimos aguados en seco dejan cerco y parecen flores).
 - Rama `dibujame-algo`: menu «Dibújame algo» (varita) con catalogo `src/paintings/index.ts`, azar, y barra Pausa / velocidad / Terminar. Al terminar se restauran pincel, herramienta y color. Guia en docs/pinturas.md.
-- Pendiente: pluma con grosor variable (afinar en la punta), liquido de enmascarar (reservar blancos), teclas [ ] y circulo de grosor.
+- Pendiente: pluma con grosor variable (afinar en la punta), teclas [ ] y circulo de grosor.
+
+## Máscara y marco de descarga (2026-12-18, rama dibujame-algo)
+- Herramienta `mask` (E; retirar Q): `src/sim/gumMask.ts` (textura R8, trazos con blend MAX) y `gumShaders.ts` (GUM_GLSL, `uGumOn` 0 por defecto = sin coste). Todas las inyecciones van × (1 − goma) y F_WATER deja w = 0 donde goma > 0.5 (vecina enmascarada = pared sin flujo); sin agua la movilidad es 0 y el pigmento no entra. El relleno la trata como pared. `Watercolor.clear` la borra. El modelo `?agua=someras` solo respeta la máscara al inyectar pigmento.
+- `?test=mask`: bajo la máscara agua, pigmento y tinta = 0 exacto (pincel, gotero, pluma, relleno, mojar); deriva de masa fuera 3e-7.
+- Si se retira con la hoja mojada, el agua puede invadir el blanco (como en la realidad): la tarjeta pide secar antes.
+- Descarga: `src/render/frame.ts` (tarjeta de la galería a 848×1240, PNG transparente fuera). Tarjeta «Descargar» con título (por defecto «Mi acuarela»; «Dibújame algo» pone el nombre de la pintura; Hoja nueva lo vacía) y fecha.
+- Posible siguiente paso: usar la máscara en `otono.ts` para los blancos entre hojas; quitar solo un trozo de máscara.

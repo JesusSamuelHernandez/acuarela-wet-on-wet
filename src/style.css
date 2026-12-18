@@ -456,3 +456,15 @@ body { display: flex; }
   .tray-water { padding: 7px 10px; flex: none; }
   .tray-select { width: 92px; flex: none; }
 }
+
+/* Título del marco al descargar. */
+.title-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--ink);
+  font: 600 16px system-ui, -apple-system, 'Segoe UI', sans-serif;
+}

@@ -68,6 +68,11 @@ export const ICONS = {
     // Relleno de Paint: cubo en rombo con asa y la pintura derramándose hasta una gota.
     glyph: '<path d="M18 20 L25 27 L18 34 L11 27 Z"/><path d="M11 27 C7 22 11 16 18 20"/><path d="M14.5 23.5 L21.5 30.5"/><path d="M25 27 C27 28.5 28 30 28 32"/><path d="M28 34 c-1.2 1.7 -1.7 2.6 -1.7 3.3 a1.7 1.7 0 0 0 3.4 0 c0 -0.7 -0.5 -1.6 -1.7 -3.3z" fill="#fff"/>',
   }),
+  mask: glassIcon({
+    from: '#b9f0e4', to: '#2f8fa8', back: BLOB,
+    // Blanco reservado: una estrella de papel limpio rodeada por el borde de la máscara.
+    glyph: '<circle cx="19.5" cy="29" r="9.5" stroke-width="2" stroke-dasharray="3.4 4"/><path d="M19.5 23.5 l1.7 3.6 l3.9 0.5 l-2.9 2.7 l0.8 3.9 l-3.5 -1.9 l-3.5 1.9 l0.8 -3.9 l-2.9 -2.7 l3.9 -0.5z" fill="#fff" stroke-width="0.8"/>',
+  }),
   color: (hex: string): string => glassIcon({
     from: lighten(hex, 0.35), to: hex, back: BLOB,
     // Tres gotas de pintura.

@@ -31,6 +31,8 @@ uniform vec4 uKInk[2];             // K de la tinta por unidad de fuerza complet
 uniform float uSInk;
 uniform vec4 uPaperR[2];           // reflectancia del papel
 uniform vec4 uM[6];                // bandas → sRGB lineal: canal c en uM[2c], uM[2c+1]
+uniform sampler2D uGum;            // líquido de enmascarar
+uniform float uGumOn;
 in vec2 vUv;
 out vec4 outColor;
 
@@ -136,6 +138,16 @@ void main() {
       col *= 1.0 - 0.38 * smoothstep(1.03 * uWcap, 1.35 * uWcap, wl) * uWet;
     }
   }
+  if (uGumOn > 0.5) {
+    // Película de goma: azulada y translúcida, con un canto que brilla hacia la luz y sombrea al otro lado.
+    float k = smoothstep(0.25, 0.75, texture(uGum, vUv).r);
+    vec2 e = uTexel * 1.2;
+    vec2 g = vec2(texture(uGum, vUv + vec2(e.x, 0.0)).r - texture(uGum, vUv - vec2(e.x, 0.0)).r,
+                  texture(uGum, vUv + vec2(0.0, e.y)).r - texture(uGum, vUv - vec2(0.0, e.y)).r);
+    float lit = -dot(g, normalize(uLight.xy));
+    col = mix(col, mix(col, vec3(0.50, 0.70, 0.78), 0.62) + 0.22 * lit, k);
+    col *= 1.0 - 0.22 * (1.0 - k) * max(-lit, 0.0); // sombra fina sobre el papel
+  }
   outColor = vec4(col, 1.0);
 }
 `;
@@ -153,6 +165,8 @@ export interface ViewOptions {
   wet: number;
   debug: boolean;
   wcap: number;
+  /** Líquido de enmascarar a la vista (null al exportar). */
+  gum?: RenderTarget | null;
 }
 
 export class PaperView {
@@ -199,6 +213,8 @@ export class PaperView {
       .set1f('uWet', opts.wet)
       .set1f('uDebug', opts.debug ? 1 : 0)
       .set1f('uWcap', opts.wcap);
+    this.program.set1f('uGumOn', opts.gum ? 1 : 0);
+    if (opts.gum) this.program.set1i('uGum', opts.gum.bindTexture(11));
     gl.uniform3f(this.program.loc('uLight'), -0.55, 0.6, 0.45);
     this.quad.pass(this.program, null);
   }
