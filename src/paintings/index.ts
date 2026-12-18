@@ -19,6 +19,6 @@ export interface Painting {
 
 /** Catálogo de «Dibújame algo». Para añadir una pintura basta con su guion, su miniatura y una línea aquí. */
 export const PAINTINGS: Painting[] = [
-  { id: 'sol', name: 'Sol sobre el lago', thumb: solThumb, minutes: 6, script: paintSunLake },
+  { id: 'sol', name: 'Sol sobre el lago', thumb: solThumb, minutes: 7, script: paintSunLake },
   { id: 'otono', name: 'Árboles de otoño', thumb: otonoThumb, minutes: 7, script: paintAutumn },
 ];

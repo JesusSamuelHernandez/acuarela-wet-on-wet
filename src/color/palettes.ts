@@ -9,6 +9,7 @@ const byId = (id: string): PigmentDef => {
 /** Pigmentos que solo aparecen en algunas paletas temáticas. */
 const EXTRA: PigmentDef[] = [
   pigmentFromColor('#0b6e5a', { id: 'phthalogreen', name: 'Verde ftalo', scatter: 0.02, density: 0.1, staining: 0.95, diffusion: 0.035 }),
+  pigmentFromColor('#1c4468', { id: 'prussian', name: 'Azul Prusia', scatter: 0.02, density: 0.2, staining: 0.8, diffusion: 0.025 }),
   pigmentFromColor('#2a3350', { id: 'indigo', name: 'Índigo', scatter: 0.03, density: 0.4, staining: 0.7, diffusion: 0.022 }),
   pigmentFromColor('#5a4632', { id: 'sepia', name: 'Sepia', scatter: 0.06, density: 0.6, staining: 0.5, diffusion: 0.02 }),
   pigmentFromColor('#e7a6b4', { id: 'rosepale', name: 'Rosa pálido', scatter: 0.04, density: 0.2, staining: 0.6, diffusion: 0.03 }),
@@ -41,7 +42,7 @@ export const PALETTE_SETS: PaletteSet[] = [
   },
   {
     id: 'marina', name: 'Marina', hint: 'Mar, cielo y arena',
-    colors: ['cerulean', 'phthalo', 'ultramarine', 'phthalogreen', 'indigo', 'bluegrey', 'sand', 'ochre', 'payne'].map(byId),
+    colors: ['cerulean', 'phthalo', 'ultramarine', 'phthalogreen', 'prussian', 'indigo', 'bluegrey', 'sand', 'ochre', 'payne'].map(byId),
   },
   {
     id: 'otono', name: 'Otoño', hint: 'Ocres, rojos y tierras cálidas',

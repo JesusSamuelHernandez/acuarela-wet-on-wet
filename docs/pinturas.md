@@ -4,7 +4,7 @@ Cada pintura es un guion en `src/paintings/`: la lista de pasos que daría una p
 
 | Guion | Obra | Duración |
 |---|---|---|
-| `sol.ts` | Sol sobre el lago | 6 min |
+| `sol.ts` | Sol sobre el lago | 7 min |
 | `otono.ts` | Árboles de otoño | 7 min |
 
 ## Añadir una pintura
