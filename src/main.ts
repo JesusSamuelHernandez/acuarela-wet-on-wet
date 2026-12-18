@@ -143,7 +143,8 @@ function main(): void {
   };
   const brushItem = dock.item({ label: 'Pincel', key: 'B', icon: ICONS.brush, popover: 'Pincel', onClick: () => selectTool('brush') });
   toolItems.set('brush', brushItem);
-  toolItems.set('pen', dock.item({ label: 'Pluma de tinta', key: 'F', icon: ICONS.pen, onClick: () => selectTool('pen') }));
+  const penItem = dock.item({ label: 'Pluma de tinta', key: 'F', icon: ICONS.pen, popover: 'Pluma de tinta', onClick: () => selectTool('pen') });
+  toolItems.set('pen', penItem);
   toolItems.set('drop', dock.item({ label: 'Gotero', key: 'G', icon: ICONS.drop, onClick: () => selectTool('drop') }));
   toolItems.set('fill', dock.item({ label: 'Relleno', key: 'R', icon: ICONS.fill, onClick: () => selectTool('fill') }));
   const maskItem = dock.item({ label: 'Enmascarar', key: 'E', icon: ICONS.mask, popover: 'Enmascarar', onClick: () => selectTool('mask') });
@@ -195,6 +196,20 @@ function main(): void {
     updateCursor();
   };
   setTouch(false);
+  // Punta afinada: entra fina, se abre y remata en punta al levantar.
+  const taperButton = (key: 'taper' | 'penTaper', tip: string): void => {
+    const b = button('Punta afinada', tip, () => {
+      brush.settings[key] = !brush.settings[key];
+      refresh();
+    });
+    const refresh = (): void => { b.classList.toggle('on', brush.settings[key]); };
+    refresh();
+  };
+  taperButton('taper', 'El trazo entra fino, se abre y termina en punta (hojas, hierba, ramas)');
+  pane(penItem);
+  slider('Grosor', 'Grosor de la línea', 0.0015, 0.015,
+    brush.settings.penRadius, (v) => (brush.settings.penRadius = v), true);
+  taperButton('penTaper', 'La línea entra fina, se abre y termina en punta');
 
   // Líquido de enmascarar: se pone donde el papel debe quedar blanco, se pinta encima y se retira.
   pane(maskItem);
@@ -430,6 +445,8 @@ function main(): void {
     if (touching) setTouch((touching = false));
     // Al terminar se recuperan los ajustes del pincel que tenía el usuario.
     const mine = { ...brush.settings };
+    // Las pinturas guardadas se ensayaron con la punta redonda y la pluma fina.
+    Object.assign(brush.settings, { taper: false, penTaper: false, penRadius: 0.003, penLoad: 0.036 });
     const flow = sim.params.flow;
     sim.params.flow = 0; // sin corrientes: en una pintura de minutos arrastrarían el color fuera de su sitio
     sim.dryNow(0);

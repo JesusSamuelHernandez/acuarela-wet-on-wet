@@ -60,7 +60,8 @@ float openFace(float wa, float wb, float ha, float hb, float sb, ivec2 qb) {
 export const INJECT_FRAG = HEADER + GUM_GLSL + /* glsl */ `
 uniform vec2 uA;
 uniform vec2 uB;
-uniform float uR;
+uniform float uR, uRb;   // radio en a y en b
+uniform float uCont;     // 0..1: cuánto se descuenta del disco en a, ya cubierto por el tramo anterior
 uniform float uQ;
 uniform float uWcap;
 uniform vec2 uDrag;   // velocidad del pincel (texel/sub-paso, ya escalada y acotada)
@@ -74,11 +75,13 @@ void main() {
   float t = len2 > 0.0 ? clamp(dot(gl_FragCoord.xy - uA, ab) / len2, 0.0, 1.0) : 0.0;
   vec2 rel = gl_FragCoord.xy - (uA + ab * t);
   float d = length(rel);
-  float f = (1.0 - smoothstep(0.0, uR, d)) * (1.0 - gum(ivec2(gl_FragCoord.xy)));
+  float free = 1.0 - gum(ivec2(gl_FragCoord.xy));
+  float f = (1.0 - smoothstep(0.0, mix(uR, uRb, t), d)) * free;
   // El pincel que se mueve sobre agua la arrastra consigo: solo donde ya había agua (en seco no hay
   // fluido que empujar, el agua nueva sale con la velocidad del pincel al mezclarse en el paso siguiente).
   if (s.r > uWmin) s.gb = mix(s.gb, uDrag, uKDrag * f);
-  s.r = min(s.r + uQ * f, max(s.r, uWcap));
+  float add = max(f - uCont * free * (1.0 - smoothstep(0.0, uR, length(gl_FragCoord.xy - uA))), 0.0);
+  s.r = min(s.r + uQ * add, max(s.r, uWcap));
   // La gota que cae empuja el agua hacia fuera (máximo a media distancia del centro).
   if (uRadial > 0.0 && s.r > uWmin) s.gb += uRadial * 4.0 * f * (1.0 - f) * rel / max(d, 1.0);
   outColor = s;

@@ -134,14 +134,15 @@ export class PigmentField {
   }
 
   /** Añade `mass` de pigmento `index` en el centro del pincel a lo largo de a→b (perfil como el del agua). */
-  inject(ax: number, ay: number, bx: number, by: number, r: number, index: number, mass: number): void {
+  inject(ax: number, ay: number, bx: number, by: number, r: number, index: number, mass: number, rb = r, cont = 0): void {
     const m: [number, number, number] = [0, 0, 0];
     m[index] = mass;
     this.injectP.use();
     this.injectP
       .set2f('uA', ax, ay)
       .set2f('uB', bx, by)
-      .set1f('uR', Math.max(r, 0.5));
+      .set1f('uR', Math.max(r, 0.5))
+      .set1f('uRb', Math.max(rb, 0.5)).set1f('uCont', cont);
     this.gl.uniform3f(this.injectP.loc('uMass'), m[0], m[1], m[2]);
     this.water.gum?.bind(this.injectP, 6);
     this.quad.pass(this.injectP, this.G.write, this.G.read);

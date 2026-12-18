@@ -23,7 +23,8 @@ export const PIG_INJECT_FRAG = HEADER + GUM_GLSL + /* glsl */ `
 uniform sampler2D uSrc;    // G
 uniform vec2 uA;
 uniform vec2 uB;
-uniform float uR;
+uniform float uR, uRb;   // radio en a y en b
+uniform float uCont;     // 0..1: cuánto se descuenta del disco en a, ya cubierto por el tramo anterior
 uniform vec3 uMass;        // masa en el centro por pigmento (one-hot)
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -32,7 +33,7 @@ void main() {
   float len2 = dot(ab, ab);
   float t = len2 > 0.0 ? clamp(dot(gl_FragCoord.xy - uA, ab) / len2, 0.0, 1.0) : 0.0;
   float d = length(gl_FragCoord.xy - (uA + ab * t));
-  float f = (1.0 - smoothstep(0.0, uR, d)) * (1.0 - gum(p));
+  float f = max((1.0 - smoothstep(0.0, mix(uR, uRb, t), d)) - uCont * (1.0 - smoothstep(0.0, uR, length(gl_FragCoord.xy - uA))), 0.0) * (1.0 - gum(p));
   // La goma (canal a) entra con el pigmento, en la misma cantidad que su masa.
   outColor = vec4(g.rgb + f * uMass, g.a + f * (uMass.r + uMass.g + uMass.b));
 }

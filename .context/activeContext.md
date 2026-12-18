@@ -181,7 +181,7 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 - Pruebas rapidas: Chrome headless con `--use-angle=d3d11` usa la GPU real (~20x mas rapido que swiftshader).
 - Segunda pintura: `src/paintings/otono.ts`, `?pintar=otono`; velocidad con `&v=N`. Tecnica: copa mojado sobre mojado + hojas con pincel casi seco (los racimos aguados en seco dejan cerco y parecen flores).
 - Rama `dibujame-algo`: menu «Dibújame algo» (varita) con catalogo `src/paintings/index.ts`, azar, y barra Pausa / velocidad / Terminar. Al terminar se restauran pincel, herramienta y color. Guia en docs/pinturas.md.
-- Pendiente: pluma con grosor variable (afinar en la punta), teclas [ ] y circulo de grosor.
+- Pendiente: teclas [ ] y circulo de grosor.
 
 ## Máscara y marco de descarga (2026-12-18, rama dibujame-algo)
 - Herramienta `mask` (E; retirar Q): `src/sim/gumMask.ts` (textura R8, trazos con blend MAX) y `gumShaders.ts` (GUM_GLSL, `uGumOn` 0 por defecto = sin coste). Todas las inyecciones van × (1 − goma) y F_WATER deja w = 0 donde goma > 0.5 (vecina enmascarada = pared sin flujo); sin agua la movilidad es 0 y el pigmento no entra. El relleno la trata como pared. `Watercolor.clear` la borra. El modelo `?agua=someras` solo respeta la máscara al inyectar pigmento.
@@ -189,3 +189,9 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 - Si se retira con la hoja mojada, el agua puede invadir el blanco (como en la realidad): la tarjeta pide secar antes.
 - Descarga: `src/render/frame.ts` (tarjeta de la galería a 848×1240, PNG transparente fuera). Tarjeta «Descargar» con título (por defecto «Mi acuarela»; «Dibújame algo» pone el nombre de la pintura; Hoja nueva lo vacía) y fecha.
 - Posible siguiente paso: usar la máscara en `otono.ts` para los blancos entre hojas; quitar solo un trozo de máscara.
+
+## Punta afinada (2026-12-18, rama punta-afinada)
+- `src/tools/tip.ts` (`TaperedTip`, con pruebas): entra a 0.12 del grosor, se abre en 5 radios, adelgaza con la velocidad, engorda quieta y remata en punta al soltar (la cola sobresale un poco del punto donde se suelta). Presion solo con `pointerType === 'pen'` (no probada con un lapiz real); `press/drag` aceptan presion (utiles para los guiones).
+- Inyecciones: `uRb` (radio en b, capsula conica) y `uCont` 0..1 (descuenta el disco en a ya cubierto). Pluma cont = 1 (linea pareja, sin cuentas); pincel afinado cont = 1.5*paso/radio en [0.3, 1]: 1 deja escamas con pasos cortos y 0 deja cuentas con pasos largos. El pincel redondo no cambia (cont 0).
+- Ajustes `taper` (pincel, apagado por defecto) y `penTaper` (pluma, encendido). Pluma con tarjeta propia (Grosor 0.0015-0.015, por defecto 0.005). `perform` fija punta redonda, penRadius 0.003 y penLoad 0.036 para las pinturas guardadas.
+- Plan acordado: 1) punta afinada, 2) camara rapida (el cursor se desvanece y las hojas brotan por zonas vecinas), 3) rehacer otono con mas capas y mascara (7-8 min), 4) lo mismo con el sol.

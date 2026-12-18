@@ -106,14 +106,15 @@ export class Watercolor {
    * Pincel con agua y pigmento independientes: `water` = profundidad añadida en el centro (satura en
    * wcap), `load` = masa de pigmento soltada en el centro. Con poca agua y mucha carga es "tocar":
    * el pigmento entra en el agua que ya hay y se abre dentro de la zona mojada. `drag` = velocidad
-   * del pincel (texel/sub-paso): empuja el agua que toca.
+   * del pincel (texel/sub-paso): empuja el agua que toca. `rb` = radio en b (punta afinada).
+   * `cont` (0..1) = el tramo sigue a otro que acaba en a: cuánto se descuenta de lo que aquel cubrió (evita cuentas).
    */
   paint(
     ax: number, ay: number, bx: number, by: number, r: number, water: number,
-    pigment = -1, load = 0, drag: [number, number] = [0, 0],
+    pigment = -1, load = 0, drag: [number, number] = [0, 0], rb = r, cont = 0,
   ): void {
-    if (pigment >= 0 && load > 0) this.pigments.inject(ax, ay, bx, by, r, this.colors[pigment], load);
-    if (water > 0 || drag[0] !== 0 || drag[1] !== 0) this.water.inject(ax, ay, bx, by, r, water, drag);
+    if (pigment >= 0 && load > 0) this.pigments.inject(ax, ay, bx, by, r, this.colors[pigment], load, rb, cont);
+    if (water > 0 || drag[0] !== 0 || drag[1] !== 0) this.water.inject(ax, ay, bx, by, r, water, drag, 0, undefined, rb, cont);
   }
 
   /**
@@ -141,8 +142,8 @@ export class Watercolor {
    * Pluma fuente: traza tinta sin añadir agua. Sobre papel seco se fija al instante (línea nítida);
    * sobre papel mojado queda en suspensión y se abre en plumas como la tinta china.
    */
-  pen(ax: number, ay: number, bx: number, by: number, r: number, mass: number): void {
-    this.ink.inject(ax, ay, bx, by, r, 0, mass);
+  pen(ax: number, ay: number, bx: number, by: number, r: number, mass: number, rb = r, cont = 0): void {
+    this.ink.inject(ax, ay, bx, by, r, 0, mass, rb, cont);
     this.inkUsed = true;
   }
 

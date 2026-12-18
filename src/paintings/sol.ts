@@ -167,6 +167,7 @@ export function* paintSunLake(p: Performer): Script {
 
   // 7. Muelle con la pluma: largueros, postes y sus reflejos; después, los pájaros.
   yield* p.dock('Pluma');
+  yield* p.dock('Pluma'); // el segundo clic cierra su tarjeta
   for (const [u0, u1, v] of [[0.47, 0.86, 0.65], [0.84, 0.45, 0.675], [0.47, 0.81, 0.705]]) {
     yield* p.stroke([[u0, v], [(u0 + u1) / 2, v + 0.001], [u1, v]], 3, 0.2);
   }

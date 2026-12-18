@@ -158,6 +158,7 @@ export function* paintAutumn(p: Performer): Script {
 
   // 5. Ramas finas con la pluma.
   yield* p.dock('Pluma');
+  yield* p.dock('Pluma'); // el segundo clic cierra su tarjeta
   const twigs: Pt[][] = [
     [[0.442, 0.42], [0.438, 0.34], [0.443, 0.26]], [[0.57, 0.36], [0.572, 0.27], [0.562, 0.19]],
     [[0.447, 0.59], [0.415, 0.53], [0.372, 0.48]], [[0.446, 0.56], [0.47, 0.48], [0.498, 0.38]], [[0.452, 0.69], [0.425, 0.672], [0.4, 0.665]],

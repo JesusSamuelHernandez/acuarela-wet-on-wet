@@ -37,7 +37,7 @@ export interface WaterSim {
   gum: GumMask | null;
   clear(): void;
   setContactUniforms(program: Program, maskUnit: number): void;
-  inject(ax: number, ay: number, bx: number, by: number, r: number, q: number, drag?: [number, number], radial?: number, cap?: number): void;
+  inject(ax: number, ay: number, bx: number, by: number, r: number, q: number, drag?: [number, number], radial?: number, cap?: number, rb?: number, cont?: number): void;
   injectField(field: WebGLTexture, from: number, to: number, width: number, q: number): void;
   step(n?: number, hooks?: StepHooks): void;
   dryNow(frames?: number): void;

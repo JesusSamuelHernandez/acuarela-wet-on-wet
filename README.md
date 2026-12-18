@@ -9,6 +9,7 @@ Simulador de acuarela en el navegador (WebGL2 + TypeScript + Vite). El agua, el 
 - **Pluma fuente** (F) con tinta china: línea nítida en seco, se abre en lo mojado.
 - **Gotero** (G): una gota cargada de agua (con el color elegido o limpia) que conserva su cúpula, empuja el agua y salpica gotitas; sobre papel seco su borde queda anclado.
 - **Relleno** (R): toca una zona cerrada y se llena con un lavado.
+- **Punta afinada** (en las tarjetas Pincel y Pluma): el trazo entra fino, se abre y remata en punta; con lápiz óptico responde a la presión.
 - **Enmascarar** (E): pon líquido donde el papel deba quedar blanco, pinta encima, seca y retíralo (Q).
 - **Mojar la hoja** (M), **secar ya** (S), **limpiar** (C) y **descargar PNG** (P), enmarcado en una tarjeta con título y fecha.
 - La hoja abre mojada y no se seca sola: todo queda húmedo hasta «Secar ya» (S), salvo que se active «Secado natural».

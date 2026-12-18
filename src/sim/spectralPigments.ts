@@ -85,10 +85,10 @@ export class SpectralPigmentField {
   }
 
   /** Añade `mass` del pigmento `def` a lo largo de a→b (perfil de cápsula de radio r). */
-  inject(ax: number, ay: number, bx: number, by: number, r: number, def: PigmentDef, mass: number): void {
+  inject(ax: number, ay: number, bx: number, by: number, r: number, def: PigmentDef, mass: number, rb = r, cont = 0): void {
     const p = this.injectP.use();
     this.bindG(p, 0);
-    p.set2f('uA', ax, ay).set2f('uB', bx, by).set1f('uR', Math.max(r, 0.5));
+    p.set2f('uA', ax, ay).set2f('uB', bx, by).set1f('uR', Math.max(r, 0.5)).set1f('uRb', Math.max(rb, 0.5)).set1f('uCont', cont);
     this.setMix(p, def, mass);
     this.water.gum?.bind(p, 6);
     this.quad.pass(p, this.G.write);

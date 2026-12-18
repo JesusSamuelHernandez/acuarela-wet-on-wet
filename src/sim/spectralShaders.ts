@@ -32,14 +32,16 @@ ivec2 clG(ivec2 p) { return clamp(p, ivec2(0), textureSize(uG0, 0) - 1); }
 /** Inyección del pincel: suma la mezcla uQ0..uQ2 (y su goma, = masa) con el perfil de la cápsula. */
 export const SP_INJECT_FRAG = HEADER + OUT4 + READ_G + GUM_GLSL + /* glsl */ `
 uniform vec2 uA, uB;
-uniform float uR;
+uniform float uR, uRb;   // radio en a y en b
+uniform float uCont;     // 0..1: cuánto se descuenta del disco en a, ya cubierto por el tramo anterior
 uniform vec4 uQ0, uQ1, uQ2;
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec2 ab = uB - uA;
   float len2 = dot(ab, ab);
   float t = len2 > 0.0 ? clamp(dot(gl_FragCoord.xy - uA, ab) / len2, 0.0, 1.0) : 0.0;
-  float f = 1.0 - smoothstep(0.0, uR, length(gl_FragCoord.xy - (uA + ab * t)));
+  float f = 1.0 - smoothstep(0.0, mix(uR, uRb, t), length(gl_FragCoord.xy - (uA + ab * t)));
+  f = max(f - uCont * (1.0 - smoothstep(0.0, uR, length(gl_FragCoord.xy - uA))), 0.0);
   f *= 1.0 - gum(p);
   o0 = texelFetch(uG0, p, 0) + f * uQ0;
   o1 = texelFetch(uG1, p, 0) + f * uQ1;
