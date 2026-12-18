@@ -2,7 +2,7 @@
 
 Cada pintura es un guion en `src/paintings/`: la lista de pasos que daría una persona con la app (elegir paleta y color, ajustar el pincel, trazar, secar). El pintor (`performer.ts`) los ejecuta con el cursor, los botones y el pincel reales.
 
-| Guion | Obra | Duración |
+| Guion | Obra | Duración a 1× |
 |---|---|---|
 | `sol.ts` | Sol sobre el lago | 7 min |
 | `otono.ts` | Árboles de otoño | 7 min |

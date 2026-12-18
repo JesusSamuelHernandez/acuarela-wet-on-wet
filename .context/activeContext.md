@@ -210,3 +210,6 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 - El guion se revisa con `&ensayo` y al final a ritmo real: el color cambia algo entre ambos.
 - Pendiente: publicar (la rama solo esta en local).
 - La tarjeta «Dibújame algo» se desplaza por dentro (`.gallery` con alto máximo): con seis pinturas se salía de la ventana.
+
+## Velocidad por defecto (2026-12-18, rama velocidad-2x)
+- «Dibújame algo» empieza a 2× (`SHOW_SPEED` en `src/main.ts`), también con `?pintar=`; el menú muestra la duración a esa velocidad. Se probó el menú sin miniaturas y se descartó: se quedan.

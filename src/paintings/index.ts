@@ -19,7 +19,7 @@ export interface Painting {
   name: string;
   /** Miniatura del resultado. */
   thumb: string;
-  /** Duración aproximada a velocidad normal. */
+  /** Duración aproximada a 1× (el menú la muestra a la velocidad por defecto, 2×). */
   minutes: number;
   /** Instrucciones paso a paso: usa la interfaz como una persona (ver docs/pinturas.md). */
   script: (p: Performer) => Script;

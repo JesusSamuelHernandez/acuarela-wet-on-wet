@@ -392,6 +392,7 @@ function main(): void {
 
   // «Dibújame algo»: la app pinta en vivo una de las pinturas guardadas, en una hoja nueva.
   pane(dock.item({ label: 'Dibújame algo', icon: ICONS.draw, popover: 'Dibújame algo' }));
+  const SHOW_SPEED = 2; // velocidad por defecto
   const gallery = document.createElement('div');
   gallery.className = 'gallery';
   for (const painting of PAINTINGS) {
@@ -403,7 +404,7 @@ function main(): void {
     const name = document.createElement('b');
     name.textContent = painting.name;
     const time = document.createElement('span');
-    time.textContent = `unos ${painting.minutes} min`;
+    time.textContent = `unos ${Math.round(painting.minutes / SHOW_SPEED)} min`;
     b.append(img, name, time);
     b.addEventListener('click', () => perform(painting));
     gallery.appendChild(b);
@@ -417,7 +418,7 @@ function main(): void {
 
   // Barra de la pintura en curso: nombre, pausa, velocidad y terminar.
   let performer: Performer | null = null;
-  let speed = 1;
+  let speed = SHOW_SPEED;
   const show = document.createElement('div');
   show.className = 'show-bar';
   show.hidden = true;
@@ -434,7 +435,7 @@ function main(): void {
   show.appendChild(showTitle);
   bar = show;
   const pauseBtn = button('Pausa', 'Pausar o continuar · espacio', () => setPaused(!paused));
-  const speedBtn = button('1×', 'Cambiar la velocidad', () => setSpeed(speed === 1 ? 2 : speed === 2 ? 0.5 : 1));
+  const speedBtn = button(`${SHOW_SPEED}×`, 'Cambiar la velocidad', () => setSpeed(speed === 1 ? 2 : speed === 2 ? 0.5 : 1));
   button('Terminar', 'Dejar de pintar y seguir tú · Escape', () => performer?.stop());
 
   const perform = (painting: Painting): void => {
@@ -591,7 +592,7 @@ function main(): void {
     selectPigment(brush.settings.pigment); // la escena puede haber cambiado los godetes
   } else if (params.has('pintar')) {
     // ?pintar[=id][&v=velocidad]: empieza a pintar una obra del catálogo («Dibújame algo»).
-    setSpeed(Math.min(Math.max(Number(params.get('v')) || 1, 0.25), 20));
+    setSpeed(Math.min(Math.max(Number(params.get('v')) || SHOW_SPEED, 0.25), 20));
     perform(PAINTINGS.find((x) => x.id === params.get('pintar')) ?? PAINTINGS[0]);
   } else {
     // La app abre con la hoja mojada, lista para pintar mojado sobre mojado (?mojar=N: N pasadas).
