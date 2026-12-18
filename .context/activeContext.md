@@ -195,3 +195,10 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 - Inyecciones: `uRb` (radio en b, capsula conica) y `uCont` 0..1 (descuenta el disco en a ya cubierto). Pluma cont = 1 (linea pareja, sin cuentas); pincel afinado cont = 1.5*paso/radio en [0.3, 1]: 1 deja escamas con pasos cortos y 0 deja cuentas con pasos largos. El pincel redondo no cambia (cont 0).
 - Ajustes `taper` (pincel, apagado por defecto) y `penTaper` (pluma, encendido). Pluma con tarjeta propia (Grosor 0.0015-0.015, por defecto 0.005). `perform` fija punta redonda, penRadius 0.003 y penLoad 0.036 para las pinturas guardadas.
 - Plan acordado: 1) punta afinada, 2) camara rapida (el cursor se desvanece y las hojas brotan por zonas vecinas), 3) rehacer otono con mas capas y mascara (7-8 min), 4) lo mismo con el sol.
+
+## Camara rapida y arbol nuevo (2026-12-18, rama punta-afinada)
+- `Performer.burst(trazos, {hands, speed, rate})`: oculta el cursor (clase `away`) y pinta varios trazos por frame SIN mas pasos de simulacion (la GPU integrada no da mas de ~2.7x tiempo real). Medido a 1x: misma fluidez que el ritmo normal (~17 ms por frame).
+- `options(herramienta, valores)`, `unmask()`, puntos con presion `[u, v, p]`, modo `&ensayo` (quick).
+- `otono.ts` rehecho: mascara de 78 motas, 5 veladuras lobuladas, hojas, arbustos, troncos y ramas con presion, figura, reflejos y hojas caidas. 25 132 frames = 7.0 min. Comparado con la referencia del usuario (no se versiona).
+- Con presion, el remate de la punta es corto (1.2 radios): si no, las hojas parecian renacuajos.
+- Siguiente del plan: aplicar lo mismo a `sol.ts`.

@@ -197,6 +197,7 @@ function main(): void {
   };
   setTouch(false);
   // Punta afinada: entra fina, se abre y remata en punta al levantar.
+  const refreshTaper: (() => void)[] = [];
   const taperButton = (key: 'taper' | 'penTaper', tip: string): void => {
     const b = button('Punta afinada', tip, () => {
       brush.settings[key] = !brush.settings[key];
@@ -204,6 +205,7 @@ function main(): void {
     });
     const refresh = (): void => { b.classList.toggle('on', brush.settings[key]); };
     refresh();
+    refreshTaper.push(refresh);
   };
   taperButton('taper', 'El trazo entra fino, se abre y termina en punta (hojas, hierba, ramas)');
   pane(penItem);
@@ -447,6 +449,7 @@ function main(): void {
     const mine = { ...brush.settings };
     // Las pinturas guardadas se ensayaron con la punta redonda y la pluma fina.
     Object.assign(brush.settings, { taper: false, penTaper: false, penRadius: 0.003, penLoad: 0.036 });
+    refreshTaper.forEach((f) => f());
     const flow = sim.params.flow;
     sim.params.flow = 0; // sin corrientes: en una pintura de minutos arrastrarían el color fuera de su sitio
     sim.dryNow(0);
@@ -459,12 +462,14 @@ function main(): void {
       setPaused(false);
       dock.close();
       Object.assign(brush.settings, mine);
+      refreshTaper.forEach((f) => f());
       setWater(mine.water);
       setLoad(mine.load);
       setRadius(mine.radius);
       selectTool(mine.tool);
       selectPigment(mine.pigment);
     });
+    performer.quick = params.has('ensayo');
     performer.play(painting.script(performer));
   };
 

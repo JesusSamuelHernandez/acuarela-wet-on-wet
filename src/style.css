@@ -353,7 +353,8 @@ body { display: flex; }
 .tool-badge i.water { background: radial-gradient(circle at 35% 30%, #fff, #9fd4ff 55%, #4f8fe0); }
 
 /* ---------- Pintura en vivo (?pintar): cursor, clics y lista de paletas ---------- */
-.ghost-cursor { position: fixed; left: 0; top: 0; width: 44px; height: 44px; pointer-events: none; z-index: 50; }
+.ghost-cursor { position: fixed; left: 0; top: 0; width: 44px; height: 44px; pointer-events: none; z-index: 50; transition: opacity 0.35s ease; }
+.ghost-cursor.away { opacity: 0; }
 .performing #canvas, .performing #panel, .performing .tray, .performing .pop { pointer-events: none; }
 .show-bar {
   position: fixed;

@@ -49,6 +49,7 @@ export class TaperedTip {
     this.last = dist;
   }
   private last = 0;
+  private pressed = false;
 
   /** Avanza de a a b con radio `r` (texels) y devuelve el tramo con sus dos grosores. */
   move(ax: number, ay: number, bx: number, by: number, r: number, pressure: number | null): TipSegment {
@@ -71,7 +72,8 @@ export class TaperedTip {
     const n0 = Math.hypot(this.dir[0], this.dir[1]);
     if (n0 < 1e-3) return [];
     const ux = this.dir[0] / n0, uy = this.dir[1] / n0;
-    const len = clamp(this.last * 2.5, 1.5 * r * this.width, 4 * r * Math.max(this.width, 0.3));
+    // Con presión el trazo ya se afina solo: basta cerrar la punta.
+    const len = this.pressed ? 1.2 * r * this.width : clamp(this.last * 2.5, 1.5 * r * this.width, 4 * r * Math.max(this.width, 0.3));
     // Tramos tan seguidos como los del trazo, para que el remate no salga más claro que el cuerpo.
     const n = clamp(Math.ceil(len / Math.max(this.last, 0.3 * r, 0.5)), 3, TAIL_STEPS);
     const w = (t: number): number => this.width * (1 - t) ** 0.8;
@@ -91,6 +93,7 @@ export class TaperedTip {
   }
 
   private ease(pressure: number | null, k: number): void {
+    this.pressed = pressure !== null;
     const target = pressure === null
       ? (TIP_MIN + (1 - TIP_MIN) * smooth(this.grow)) * (1 - SPEED_THIN * smooth(this.speed))
       : TIP_MIN + (1 - TIP_MIN) * Math.min(1, pressure * 1.5);
