@@ -378,7 +378,8 @@ body { display: flex; }
 .show-bar b { font-weight: 600; margin-right: 6px; }
 .show-bar button { padding: 6px 12px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.75); color: var(--ink); font: inherit; cursor: pointer; }
 .show-bar button:hover { background: #fff; }
-.gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+/* Con muchas pinturas el catálogo se desplaza dentro de la tarjeta, que nunca se sale de la ventana. */
+.gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-height: min(460px, calc(100dvh - 270px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .pop .gallery-item { display: flex; flex-direction: column; padding: 6px 6px 8px; text-align: left; }
 .gallery-item img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; margin-bottom: 6px; }
 .gallery-item b { font-size: 12px; font-weight: 600; }

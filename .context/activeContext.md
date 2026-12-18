@@ -202,3 +202,11 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 - `otono.ts` rehecho: mascara de 78 motas, 5 veladuras lobuladas, hojas, arbustos, troncos y ramas con presion, figura, reflejos y hojas caidas. 25 132 frames = 7.0 min. Comparado con la referencia del usuario (no se versiona).
 - Con presion, el remate de la punta es corto (1.2 radios): si no, las hojas parecian renacuajos.
 - Siguiente del plan: aplicar lo mismo a `sol.ts`.
+
+## Sol rehecho y cuatro pinturas nuevas (2026-12-18, rama punta-afinada)
+- `src/paintings/brushwork.ts`: tecnicas comunes + `framing` (calcar en pixeles y encajar imagenes de otra proporcion), `limb`, `smooth`, `tuft`, `fringe`.
+- `sol.ts` rehecho (7.5 min). Nuevos: `cerezo.ts` (33 063 frames = 9.2 min), `erizo.ts` (7.4), `bici.ts` (7.6) y `gatos.ts` (10.3; agrupa por color para no repetir botones y secados). Referencias en `legacy/imagenes a dibujar/` (ignoradas por git). La marca de agua de la referencia del cerezo no se reproduce.
+- `Performer.burst`: los trazos que brotan enteros se entregan de 16 en 16 tramos (antes `WaterBrush.flush` descartaba puntos y las curvas largas salian poligonales).
+- El guion se revisa con `&ensayo` y al final a ritmo real: el color cambia algo entre ambos.
+- Pendiente: publicar (la rama solo esta en local).
+- La tarjeta «Dibújame algo» se desplaza por dentro (`.gallery` con alto máximo): con seis pinturas se salía de la ventana.

@@ -6,6 +6,10 @@ Cada pintura es un guion en `src/paintings/`: la lista de pasos que daría una p
 |---|---|---|
 | `sol.ts` | Sol sobre el lago | 7 min |
 | `otono.ts` | Árboles de otoño | 7 min |
+| `cerezo.ts` | Cerezo en flor | 9 min |
+| `erizo.ts` | Erizo con hoja de otoño | 7 min |
+| `bici.ts` | Bicicleta en el muro naranja | 8 min |
+| `gatos.ts` | Torre de gatos en el loto | 10 min |
 
 ## Añadir una pintura
 
@@ -33,6 +37,12 @@ Los puntos son fracciones de la hoja `[u, v]`, con `v` desde arriba. `yield` dej
 | `p.dry()` | Pulsa «Secar ya» y espera |
 | `p.wait(frames)` | Pausa |
 
+## Ayudas para el trazado (`brushwork.ts`)
+
+- `framing(izquierda, arriba, ancho)`: calca en píxeles de la referencia y la encaja entera en la hoja 3:4, sin deformarla. Lo que sobra es margen (`cerezo`, `erizo`) o se prolonga el fondo (`bici`). Devuelve `at` (punto), `shape` (figura) y `limb` (rama con el grosor en píxeles).
+- `brushwork(p)`: rellenos (`rows`, `bumps`), bordes (`lobes` redondos, `fringe` deshojado), `blots`, `leaf` y `tuft` (racimo que se funde en húmedo).
+- `smooth(puntos)`: redondea una figura o un recorrido. `nearby(trazos, desde)`: los ordena por cercanía.
+
 ## Lo aprendido al pasar una imagen a guion
 
 - **Orden:** de claro a oscuro y de lejos a cerca, secando entre capas cuando el borde deba quedar nítido.
@@ -45,3 +55,6 @@ Los puntos son fracciones de la hoja `[u, v]`, con `v` desde arriba. `yield` dej
 - **Volumen (copas, nubes):** veladuras de borde lobulado, de claro a oscuro y secando entre ellas; en cada una, manchas más cargadas mientras sigue húmeda. Rellenar primero los salientes y enseguida el resto, o queda una costura.
 - **Grosor variable:** con `Punta: true`, un tercer número en cada punto es la presión (0 a 1): troncos anchos en la base, hojas con barriga.
 - **Ritmo:** primero a mano lo que da gusto ver y luego cámara rápida; el cursor no debe correr de un lado a otro.
+- **Amarillo sobre rojo no funciona:** la pintura es transparente. Lo claro sobre un fondo oscuro (cuadro y hojas de `bici.ts`) se reserva con máscara y se pinta al final.
+- **Rojo muy diluido se ve rosa:** para un naranja, primero un amarillo cargado. La sombra tostada diluida tira a oliva; para piel o madera clara va mejor la siena.
+- **Dibujo de línea (gatos, erizo):** color primero, secar y contorno encima con punta afinada; para ojos, un toque con `Punta: false`.

@@ -270,7 +270,11 @@ export class Performer {
           if (budget < 1) break;
           budget--;
           this.brush.press(pts[0][0], pts[0][1], pts[0][2] ?? null);
-          for (const q of pts.slice(1)) this.brush.drag(q[0], q[1], q[2] ?? null);
+          pts.slice(1).forEach((q, i) => {
+            this.brush.drag(q[0], q[1], q[2] ?? null);
+            // El pincel admite pocos tramos por entrega: por partes, las curvas largas no pierden puntos.
+            if (i % 16 === 15) this.brush.flush();
+          });
           this.brush.release();
           this.brush.flush();
         } else {
