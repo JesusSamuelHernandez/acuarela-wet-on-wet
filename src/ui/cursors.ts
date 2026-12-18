@@ -5,7 +5,7 @@ import { lighten } from './icons';
  * Cursores de vidrio, con el mismo lenguaje que los iconos de la barra: cuerpo con degradado del color
  * de la herramienta, brillo blanco translúcido, borde claro y un resplandor suave del mismo color. Un
  * halo blanco los separa de la pintura. Lo que lleva la herramienta (agua limpia o el color cargado) se
- * ve en la punta como vidrio teñido. SVG de 44×44; el punto activo es la punta, abajo a la izquierda.
+ * ve en la punta como vidrio teñido. SVG de 44×44; el punto activo es la punta (abajo a la izquierda; en el relleno, la gota abajo a la derecha).
  */
 const SIZE = 44;
 const WATER = '#8fc8f2';
@@ -83,17 +83,17 @@ function dropper(): string {
 }
 
 function bucket(): string {
-  // Cubo inclinado con la boca hacia abajo a la izquierda, asa arriba y el contenido asomando.
-  const pour = 'M13 23 C9 26 6 30 5.5 35';
+  // Como el relleno de Paint: cubo cuadrado inclinado (un rombo) con asa, la boca arriba a la derecha
+  // llena del contenido, que se derrama por la esquina derecha hasta una gota (la punta, abajo a la derecha).
+  const spill = 'M31 18 C35 21 37 25 37 31';
   return (
-    '<path d="M25 8 C30 -1 43 6 36 18" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="4.6" stroke-linecap="round"/>' +
-    '<path d="M25 8 C30 -1 43 6 36 18" fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round"/>' +
-    glass('M9 16 L22 30 L36 19 L25 7 Z', 'url(#g)') +
-    '<ellipse cx="15.5" cy="23" rx="9.4" ry="3" transform="rotate(47 15.5 23)" fill="url(#p)" stroke="#fff" stroke-width="1.6"/>' +
-    // Chorro del contenido hasta la punta.
-    `<path d="${pour}" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="5.6" stroke-linecap="round"/>` +
-    `<path d="${pour}" fill="none" stroke="url(#p)" stroke-width="3.2" stroke-linecap="round"/>` +
-    glass('M5 35 C3 37.5 2.5 39 2.5 40 A2.5 2.5 0 0 0 7.5 40 C7.5 39 7 37.5 5 35 Z', 'url(#p)', 0.95)
+    '<path d="M7.5 17.5 C3.5 10 10 3.5 16.5 7.5" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="4.6" stroke-linecap="round"/>' +
+    '<path d="M7.5 17.5 C3.5 10 10 3.5 16.5 7.5" fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round"/>' +
+    glass('M18 6 L31 19 L18 32 L5 19 Z', 'url(#g)') +
+    '<path d="M18 6 L31 19 L27 23 C22 22 17 16 14 10 Z" fill="url(#p)" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>' +
+    `<path d="${spill}" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="5.6" stroke-linecap="round"/>` +
+    `<path d="${spill}" fill="none" stroke="url(#p)" stroke-width="3.2" stroke-linecap="round"/>` +
+    glass('M37 33 C35 36 34.5 38 34.5 39 A2.5 2.5 0 0 0 39.5 39 C39.5 38 39 36 37 33 Z', 'url(#p)', 0.95)
   );
 }
 
@@ -107,6 +107,6 @@ export function toolCursorSvg(tool: ToolKind, color: string | null): string {
 
 /** Valor CSS de `cursor` para la herramienta. */
 export function toolCursor(tool: ToolKind, color: string | null): string {
-  const hot = tool === 'fill' ? [5, 41] : [4, 40];
+  const hot = tool === 'fill' ? [37, 41] : [4, 40];
   return `url("data:image/svg+xml,${encodeURIComponent(toolCursorSvg(tool, color))}") ${hot[0]} ${hot[1]}, crosshair`;
 }

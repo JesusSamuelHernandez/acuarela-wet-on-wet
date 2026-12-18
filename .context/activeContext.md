@@ -173,3 +173,4 @@ Agua: `wadv` 0.3, `kcap` 0.5, `maskSigma` 3, `kDense` 0.3, `vort` 0.2, `e0` 2e-5
 
 ## Cursores de vidrio (2026-12-18)
 - `src/ui/cursors.ts` reescrito: cursores SVG 44×44 con el estilo de los iconos (degradado de la herramienta, brillo, borde blanco, resplandor). El contenido (agua/color/tinta) tiñe la punta. Punto activo en la punta (4,40; cubo 5,41). `toolCursorSvg` para muestras.
+- Relleno con la figura del cubo de Paint (rombo con asa, derrame a la derecha) en cursor e icono; el punto activo del cursor de relleno es la gota, abajo a la derecha (37,41).

@@ -65,7 +65,8 @@ export const ICONS = {
   }),
   fill: glassIcon({
     from: '#8ef0b0', to: '#1fae6a', back: SQUARE,
-    glyph: '<path d="M11 27 L19 19 L27 27 L19 35 Z"/><path d="M11 27 h16"/><path d="M29 31 c0 2 -1 3 -1 3 a1.4 1.4 0 0 0 2 0 c0 0 -1 -1 -1 -3z"/>',
+    // Relleno de Paint: cubo en rombo con asa y la pintura derramándose hasta una gota.
+    glyph: '<path d="M18 20 L25 27 L18 34 L11 27 Z"/><path d="M11 27 C7 22 11 16 18 20"/><path d="M14.5 23.5 L21.5 30.5"/><path d="M25 27 C27 28.5 28 30 28 32"/><path d="M28 34 c-1.2 1.7 -1.7 2.6 -1.7 3.3 a1.7 1.7 0 0 0 3.4 0 c0 -0.7 -0.5 -1.6 -1.7 -3.3z" fill="#fff"/>',
   }),
   color: (hex: string): string => glassIcon({
     from: lighten(hex, 0.35), to: hex, back: BLOB,
